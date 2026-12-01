@@ -39,3 +39,16 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+/src/generated
+
+# local document storage & test artefacts
+/.data
+/playwright-report
+/test-results
+/blob-report
+!.env.example
+
+# editor / agent tooling files
+/.vscode
+AGENTS.md
+CLAUDE.md

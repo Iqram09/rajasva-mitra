@@ -1,0 +1,23 @@
+# Local development database only. Production uses Supabase PostgreSQL.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: rajasva-mitra-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rajasva
+      POSTGRES_PASSWORD: rajasva_local_dev
+      POSTGRES_DB: rajasva_mitra
+    ports:
+      - "54329:5432"
+    volumes:
+      - rajasva-mitra-pgdata:/var/lib/postgresql/data
+      - ./scripts/db/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rajasva -d rajasva_mitra"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  rajasva-mitra-pgdata:

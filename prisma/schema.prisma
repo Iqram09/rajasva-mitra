@@ -1,0 +1,392 @@
+// Rajasva Mitra — data model for the Income Certificate workflow.
+// Monetary values are stored as integer paise (1 rupee = 100 paise) to avoid
+// floating-point arithmetic. Declared income is validated to stay well below Int max.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CLERK
+  REVIEWER
+  APPROVING_OFFICER
+  ADMIN
+}
+
+enum ApplicationStatus {
+  RECEIVED
+  DOCUMENT_VERIFICATION
+  SECONDARY_REVIEW
+  FINAL_REVIEW
+  RETURNED
+  APPROVED
+  REJECTED
+}
+
+/// Officer verification stages. RECEIVED/RETURNED/terminal states have no checklist.
+enum Stage {
+  DOCUMENT_VERIFICATION
+  SECONDARY_REVIEW
+  FINAL_REVIEW
+}
+
+enum DocumentCategory {
+  IDENTITY_PROOF
+  ADDRESS_PROOF
+  INCOME_PROOF
+  SELF_DECLARATION
+  AGE_PROOF
+  OTHER
+}
+
+enum DocumentStatus {
+  PENDING
+  VERIFIED
+  NEEDS_CLARIFICATION
+  INVALID
+}
+
+enum CheckResult {
+  PENDING
+  VERIFIED
+  NEEDS_CLARIFICATION
+  MISSING
+  NOT_APPLICABLE
+}
+
+enum CheckType {
+  // Stage: DOCUMENT_VERIFICATION (Tehsil Clerk)
+  IDENTITY_PROOF
+  ADDRESS_PROOF
+  INCOME_PROOF
+  SELF_DECLARATION
+  DOCUMENT_LEGIBILITY
+  APPLICANT_DETAILS_CONSISTENCY
+  FEE_PAYMENT
+  // Stage: SECONDARY_REVIEW (Awwal Karkun)
+  CLERK_FINDINGS_REVIEWED
+  INCOME_SOURCES_REVIEWED
+  INCOME_CALCULATION_VERIFIED
+  DISCREPANCIES_ADDRESSED
+  // Stage: FINAL_REVIEW (Nayab Tahsildar)
+  EVIDENCE_REVIEWED
+  PRIOR_FINDINGS_REVIEWED
+}
+
+enum WorkflowAction {
+  CREATED
+  ASSIGNED
+  VERIFICATION_STARTED
+  DOCUMENT_UPLOADED
+  DOCUMENT_STATUS_CHANGED
+  CHECK_RECORDED
+  INCOME_ENTRY_ADDED
+  INCOME_ENTRY_REMOVED
+  AI_ANALYSIS_COMPLETED
+  AI_ANALYSIS_FAILED
+  AI_FEEDBACK_RECORDED
+  FORWARDED
+  RETURNED
+  RESUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum AITask {
+  DOCUMENT_ANALYSIS
+  INCOME_REVIEW
+  CASE_SUMMARY
+  DRAFT_REMARKS
+}
+
+enum AIStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+enum AIFeedback {
+  HELPFUL
+  PARTIALLY_HELPFUL
+  NOT_HELPFUL
+  INCORRECT
+}
+
+enum DecisionType {
+  APPROVED
+  REJECTED
+}
+
+enum IncomePeriod {
+  MONTHLY
+  ANNUAL
+}
+
+enum IncomeSource {
+  SALARY
+  BUSINESS
+  AGRICULTURE
+  PENSION
+  RENTAL
+  OTHER
+}
+
+enum EntryOrigin {
+  AI_SUGGESTED
+  OFFICER_ENTERED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  nameLocal    String?
+  email        String    @unique
+  passwordHash String
+  role         Role
+  designation  String
+  locale       String    @default("hi")
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  sessions             Session[]
+  assignedApplications Application[]       @relation("AssignedOfficer")
+  createdApplications  Application[]       @relation("CreatedBy")
+  events               WorkflowEvent[]
+  uploadedDocuments    Document[]          @relation("UploadedBy")
+  verifiedDocuments    Document[]          @relation("VerifiedBy")
+  checks               VerificationCheck[]
+  analyses             AIAnalysis[]        @relation("AnalysisCreatedBy")
+  analysisFeedback     AIAnalysis[]        @relation("AnalysisFeedbackBy")
+  decisions            Decision[]
+  incomeEntries        IncomeEntry[]       @relation("IncomeEntryCreatedBy")
+  removedIncomeEntries IncomeEntry[]       @relation("IncomeEntryRemovedBy")
+
+  @@index([role, isActive])
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  /// SHA-256 of the opaque session token; the raw token only lives in the cookie.
+  tokenHash  String   @unique
+  userId     String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  userAgent  String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// Login attempts, used for database-backed rate limiting (works across serverless instances).
+model AuthAttempt {
+  id         String   @id @default(cuid())
+  identifier String
+  ipHash     String
+  success    Boolean
+  createdAt  DateTime @default(now())
+
+  @@index([identifier, createdAt])
+  @@index([ipHash, createdAt])
+}
+
+model Application {
+  id                    String             @id @default(cuid())
+  referenceNumber       String             @unique
+  applicantName         String
+  applicantNameLocal    String?
+  guardianName          String
+  address               String
+  locality              String
+  pincode               String
+  mobile                String
+  occupation            String
+  purpose               String
+  householdSize         Int
+  /// Financial year the certificate is requested for, e.g. "2025-26".
+  incomeYear            String
+  declaredAnnualIncome  Int
+  feePaid               Boolean            @default(true)
+  feeReceiptNumber      String?
+  status                ApplicationStatus  @default(RECEIVED)
+  /// Stage the application was returned from, while status = RETURNED.
+  returnedFromStatus    ApplicationStatus?
+  resubmissionCount     Int                @default(0)
+  assignedOfficerId     String?
+  createdById           String
+  submittedAt           DateTime
+  deadlineAt            DateTime
+  completedAt           DateTime?
+  /// Optimistic concurrency token; every state-changing write increments it.
+  version               Int                @default(1)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  assignedOfficer User?               @relation("AssignedOfficer", fields: [assignedOfficerId], references: [id])
+  createdBy       User                @relation("CreatedBy", fields: [createdById], references: [id])
+  documents       Document[]
+  checks          VerificationCheck[]
+  events          WorkflowEvent[]
+  analyses        AIAnalysis[]
+  decision        Decision?
+  incomeEntries   IncomeEntry[]
+
+  @@index([status, deadlineAt])
+  @@index([assignedOfficerId, status])
+  @@index([locality])
+  @@index([submittedAt])
+}
+
+model Document {
+  id                 String           @id @default(cuid())
+  applicationId      String
+  category           DocumentCategory
+  title              String
+  fileName           String
+  mimeType           String
+  fileSize           Int
+  storageKey         String           @unique
+  sha256             String
+  version            Int              @default(1)
+  /// Points to the document this upload replaces (correction flow).
+  replacesId         String?          @unique
+  isCurrent          Boolean          @default(true)
+  verificationStatus DocumentStatus   @default(PENDING)
+  officerRemarks     String?
+  uploadedById       String
+  uploadedAt         DateTime         @default(now())
+  verifiedById       String?
+  verifiedAt         DateTime?
+
+  application Application         @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  uploadedBy  User                @relation("UploadedBy", fields: [uploadedById], references: [id])
+  verifiedBy  User?               @relation("VerifiedBy", fields: [verifiedById], references: [id])
+  replaces    Document?           @relation("DocumentVersions", fields: [replacesId], references: [id])
+  replacedBy  Document?           @relation("DocumentVersions")
+  checks      VerificationCheck[]
+  incomes     IncomeEntry[]
+
+  @@index([applicationId, isCurrent])
+}
+
+model VerificationCheck {
+  id            String      @id @default(cuid())
+  applicationId String
+  stage         Stage
+  checkType     CheckType
+  documentId    String?
+  result        CheckResult @default(PENDING)
+  remarks       String?
+  verifiedById  String?
+  verifiedAt    DateTime?
+  updatedAt     DateTime    @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  document    Document?   @relation(fields: [documentId], references: [id])
+  verifiedBy  User?       @relation(fields: [verifiedById], references: [id])
+
+  @@unique([applicationId, stage, checkType])
+}
+
+/// Officer-confirmed income evidence. AI may *suggest* entries, but an officer
+/// must add them; all income arithmetic runs on these rows in backend code.
+model IncomeEntry {
+  id            String       @id @default(cuid())
+  applicationId String
+  documentId    String?
+  source        IncomeSource
+  description   String
+  period        IncomePeriod
+  amount        Int
+  financialYear String
+  origin        EntryOrigin
+  aiAnalysisId  String?
+  createdById   String
+  createdAt     DateTime     @default(now())
+  removedAt     DateTime?
+  removedById   String?
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  document    Document?   @relation(fields: [documentId], references: [id])
+  createdBy   User        @relation("IncomeEntryCreatedBy", fields: [createdById], references: [id])
+  removedBy   User?       @relation("IncomeEntryRemovedBy", fields: [removedById], references: [id])
+
+  @@index([applicationId, removedAt])
+}
+
+/// Append-only audit trail. UPDATE/DELETE are blocked by a database trigger.
+model WorkflowEvent {
+  id            String             @id @default(cuid())
+  applicationId String
+  actorId       String?
+  actorRole     Role?
+  action        WorkflowAction
+  fromStatus    ApplicationStatus?
+  toStatus      ApplicationStatus?
+  remarks       String?
+  metadata      Json?
+  createdAt     DateTime           @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  actor       User?       @relation(fields: [actorId], references: [id])
+
+  @@index([applicationId, createdAt])
+  @@index([createdAt])
+  @@index([action, createdAt])
+}
+
+model AIAnalysis {
+  id                    String      @id @default(cuid())
+  applicationId         String
+  stage                 Stage
+  task                  AITask
+  /// "gemini" for live analysis, "demo" for the deterministic rule-based mode.
+  provider              String
+  model                 String
+  /// Hash of task + model + input fields + document versions; used for caching.
+  inputFingerprint      String
+  inputDocumentVersions Json
+  status                AIStatus    @default(PENDING)
+  result                Json?
+  errorCode             String?
+  latencyMs             Int?
+  createdById           String
+  createdAt             DateTime    @default(now())
+  completedAt           DateTime?
+  feedback              AIFeedback?
+  feedbackNote          String?
+  feedbackById          String?
+  feedbackAt            DateTime?
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  createdBy   User        @relation("AnalysisCreatedBy", fields: [createdById], references: [id])
+  feedbackBy  User?       @relation("AnalysisFeedbackBy", fields: [feedbackById], references: [id])
+
+  @@index([applicationId, task, createdAt])
+  @@index([inputFingerprint, status])
+  @@index([createdById, createdAt])
+}
+
+/// Final decisions only (approve / reject). One per application, enforced by a unique key.
+/// Returns are recorded as workflow events because an application may be returned many times.
+model Decision {
+  id                String       @id @default(cuid())
+  applicationId     String       @unique
+  type              DecisionType
+  reason            String
+  certificateNumber String?      @unique
+  decidedById       String
+  decidedAt         DateTime     @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  decidedBy   User        @relation(fields: [decidedById], references: [id])
+}
