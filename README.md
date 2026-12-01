@@ -238,6 +238,7 @@ Models: `User`, `Session`, `AuthAttempt`, `Application`, `Document`,
 - **Input validation** with Zod on every server entry point; Prisma parameterised queries (no SQL injection); React escaping (no stored XSS; no `dangerouslySetInnerHTML`).
 - **Uploads**: magic-byte type detection (PDF/PNG/JPEG only), 5 MB limit, sanitised file names, random storage keys.
 - **Private documents**: never public; served only after an access check — via a **60-second signed URL** (Supabase) or streamed with `nosniff` and `no-store` (local).
+- **Supabase Data API locked down**: the migration `20261201120000_lock_down_data_api` enables row-level security on every table (no policies) and revokes the `anon`/`authenticated` roles' privileges. The publishable key therefore cannot read or write application data through Supabase's REST API; this was checked against the deployed database (HTTP 401 for `User`, `Session`, `Application`, `Document`). The app connects as the table owner from the server only.
 - **CSRF**: Next.js server actions are POST-only with origin checks; session cookie is `SameSite=Lax`.
 - **Headers**: `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`; `poweredByHeader` off.
 - **Environment** validated at startup; secrets never logged; AI errors logged as codes only.
