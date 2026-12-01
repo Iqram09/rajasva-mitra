@@ -28,6 +28,9 @@ import { getApplicationDetail, listOfficers } from "@/services/applications";
 import { STAGE_TASKS } from "@/services/ai";
 import type { AITask, Stage } from "@/generated/prisma/enums";
 
+/** AI assistance runs as server actions on this route; allow for provider latency (AI_TIMEOUT_MS). */
+export const maxDuration = 60;
+
 export async function generateMetadata({ params }: PageProps<"/[locale]/applications/[id]">): Promise<Metadata> {
   const { id } = await params;
   const user = await getCurrentUser();

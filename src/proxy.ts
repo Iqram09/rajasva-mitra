@@ -18,6 +18,16 @@ export default function proxy(request: NextRequest) {
   const [maybeLocale, page] = segments;
   const hasLocale = (routing.locales as readonly string[]).includes(maybeLocale ?? "");
 
+  // Unprefixed URLs: honour the officer's saved language choice, otherwise Hindi.
+  // (Browser Accept-Language is deliberately ignored so the default stays Hindi.)
+  if (!hasLocale) {
+    const saved = request.cookies.get("NEXT_LOCALE")?.value;
+    const locale = saved && (routing.locales as readonly string[]).includes(saved) ? saved : routing.defaultLocale;
+    const url = request.nextUrl.clone();
+    url.pathname = `/${locale}${request.nextUrl.pathname === "/" ? "" : request.nextUrl.pathname}`;
+    return NextResponse.redirect(url);
+  }
+
   if (hasLocale && page && !PUBLIC_PATHS.has(page) && !request.cookies.has(SESSION_COOKIE)) {
     const url = request.nextUrl.clone();
     url.pathname = `/${maybeLocale}/login`;
