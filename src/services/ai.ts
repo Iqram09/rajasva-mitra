@@ -148,6 +148,9 @@ export async function runAITask(actor: Actor, input: AIRequestInput, locale: App
   const started = Date.now();
   let data: unknown;
   let errorCode: string | undefined;
+  // The engine may fall back to another model; store the one that actually answered.
+  let usedModel = engine.model;
+  const meta = { onModel: (m: string) => (usedModel = m) };
   try {
     switch (input.task) {
       case AITask.DOCUMENT_ANALYSIS: {
@@ -163,7 +166,7 @@ export async function runAITask(actor: Actor, input: AIRequestInput, locale: App
             bytes: await storage().get(d.storageKey),
           })),
         );
-        const result = await engine.analyzeDocuments({ locale, application: facts, documents, missingCategories });
+        const result = await engine.analyzeDocuments({ locale, application: facts, documents, missingCategories }, meta);
         // Drop references to documents that were not part of the input (hallucinated refs).
         result.findings = result.findings.map((f) =>
           f.documentRef && !documentRefs[f.documentRef] ? { ...f, documentRef: undefined } : f,
@@ -173,29 +176,32 @@ export async function runAITask(actor: Actor, input: AIRequestInput, locale: App
         break;
       }
       case AITask.INCOME_REVIEW: {
-        data = await engine.reviewIncome({
-          locale,
-          application: facts,
-          assessment: assessmentFacts(assessment),
-          lines: assessment.lines.map((l, i) => {
-            const entry = app.incomeEntries.find((e) => e.id === l.entryId)!;
-            return {
-              ref: `E${i + 1}`,
-              source: l.source,
-              description: l.description,
-              period: entry.period,
-              amountRupees: paiseToRupees(entry.amount),
-              annualRupees: paiseToRupees(l.annualAmount),
-              financialYear: entry.financialYear,
-              counted: l.counted,
-              flags: l.flags,
-              documentTitle: entry.document?.title ?? null,
-            };
-          }),
-          clerkRemarks: app.checks
-            .filter((c) => c.stage === Stage.DOCUMENT_VERIFICATION && c.remarks)
-            .map((c) => `${c.checkType}: ${c.remarks}`),
-        });
+        data = await engine.reviewIncome(
+          {
+            locale,
+            application: facts,
+            assessment: assessmentFacts(assessment),
+            lines: assessment.lines.map((l, i) => {
+              const entry = app.incomeEntries.find((e) => e.id === l.entryId)!;
+              return {
+                ref: `E${i + 1}`,
+                source: l.source,
+                description: l.description,
+                period: entry.period,
+                amountRupees: paiseToRupees(entry.amount),
+                annualRupees: paiseToRupees(l.annualAmount),
+                financialYear: entry.financialYear,
+                counted: l.counted,
+                flags: l.flags,
+                documentTitle: entry.document?.title ?? null,
+              };
+            }),
+            clerkRemarks: app.checks
+              .filter((c) => c.stage === Stage.DOCUMENT_VERIFICATION && c.remarks)
+              .map((c) => `${c.checkType}: ${c.remarks}`),
+          },
+          meta,
+        );
         break;
       }
       case AITask.CASE_SUMMARY: {
@@ -209,33 +215,39 @@ export async function runAITask(actor: Actor, input: AIRequestInput, locale: App
         ]);
         const prior = (lastDocAnalysis?.result as unknown as StoredAIResult | null)?.data as
           { findings?: { explanation: string }[] } | undefined;
-        data = await engine.summariseCase({
-          locale,
-          application: facts,
-          checks: checkFacts,
-          documents: app.documents.map((d) => ({
-            ref: refOf(d.id)!,
-            title: d.title,
-            category: d.category,
-            status: d.verificationStatus,
-            remarks: d.officerRemarks,
-          })),
-          income: assessmentFacts(assessment),
-          returnCount,
-          latestFindings: (prior?.findings ?? []).slice(0, 10).map((f) => f.explanation),
-        });
+        data = await engine.summariseCase(
+          {
+            locale,
+            application: facts,
+            checks: checkFacts,
+            documents: app.documents.map((d) => ({
+              ref: refOf(d.id)!,
+              title: d.title,
+              category: d.category,
+              status: d.verificationStatus,
+              remarks: d.officerRemarks,
+            })),
+            income: assessmentFacts(assessment),
+            returnCount,
+            latestFindings: (prior?.findings ?? []).slice(0, 10).map((f) => f.explanation),
+          },
+          meta,
+        );
         break;
       }
       case AITask.DRAFT_REMARKS: {
-        data = await engine.draftRemarks({
-          locale,
-          purpose: input.purpose ?? "RETURN",
-          officerNotes: input.notes ?? "",
-          referenceNumber: app.referenceNumber,
-          stage,
-          issues: checkFacts.filter((c) => c.result === CheckResult.NEEDS_CLARIFICATION || c.result === CheckResult.MISSING),
-          income: assessment.status === "NO_EVIDENCE" ? null : assessmentFacts(assessment),
-        });
+        data = await engine.draftRemarks(
+          {
+            locale,
+            purpose: input.purpose ?? "RETURN",
+            officerNotes: input.notes ?? "",
+            referenceNumber: app.referenceNumber,
+            stage,
+            issues: checkFacts.filter((c) => c.result === CheckResult.NEEDS_CLARIFICATION || c.result === CheckResult.MISSING),
+            income: assessment.status === "NO_EVIDENCE" ? null : assessmentFacts(assessment),
+          },
+          meta,
+        );
         break;
       }
     }
@@ -260,6 +272,7 @@ export async function runAITask(actor: Actor, input: AIRequestInput, locale: App
       where: { id: pending.id },
       data: {
         status: data ? AIStatus.SUCCEEDED : AIStatus.FAILED,
+        model: usedModel,
         result: stored ? (stored as unknown as Prisma.InputJsonValue) : undefined,
         errorCode: errorCode ?? null,
         latencyMs,
@@ -270,7 +283,7 @@ export async function runAITask(actor: Actor, input: AIRequestInput, locale: App
       applicationId: app.id,
       actor,
       action: data ? WorkflowAction.AI_ANALYSIS_COMPLETED : WorkflowAction.AI_ANALYSIS_FAILED,
-      metadata: { analysisId: pending.id, task: input.task, provider: engine.provider, model: engine.model, errorCode: errorCode ?? null },
+      metadata: { analysisId: pending.id, task: input.task, provider: engine.provider, model: usedModel, errorCode: errorCode ?? null },
     });
   });
 

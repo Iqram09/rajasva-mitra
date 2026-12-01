@@ -15,6 +15,16 @@ const EnvSchema = z
     AI_MODE: z.enum(["live", "demo", "disabled"]).default("demo"),
     GEMINI_API_KEY: z.string().optional(),
     GEMINI_MODEL: z.string().min(1).default("gemini-3.1-flash-lite"),
+    /** Comma-separated models tried in order when the primary is overloaded or out of quota. */
+    GEMINI_FALLBACK_MODELS: z
+      .string()
+      .default("gemini-3.5-flash-lite,gemini-3.6-flash")
+      .transform((v) =>
+        v
+          .split(",")
+          .map((m) => m.trim())
+          .filter(Boolean),
+      ),
     AI_TIMEOUT_MS: z.coerce.number().int().min(2000).max(120000).default(45000),
     AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(120).default(10),
     STORAGE_DRIVER: z.enum(["local", "supabase"]).default("local"),

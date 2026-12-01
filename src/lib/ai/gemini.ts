@@ -13,6 +13,7 @@ import { dataBlock, outputLanguageReminder, systemInstruction } from "./prompts"
 import {
   AIProviderError,
   type AIEngine,
+  type CallMeta,
   type CaseSummaryInput,
   type DocumentAnalysisInput,
   type DraftRemarksInput,
@@ -22,16 +23,27 @@ import type { AppLocale } from "@/i18n/routing";
 
 /** Total inline payload per request. Larger evidence must be reviewed manually. */
 export const MAX_INLINE_BYTES = 15 * 1024 * 1024;
-const MAX_ATTEMPTS = 2;
+/** Attempts per model for a malformed (non-schema) answer before moving on. */
+const ATTEMPTS_PER_MODEL = 2;
 
-function isRetryable(e: unknown): boolean {
-  if (e instanceof ApiError) return e.status === 429 || e.status >= 500;
+/** Longest a single call may take while a fallback model is still available. */
+const PER_MODEL_TIMEOUT_MS = 20_000;
+
+/**
+ * Provider answers that mean "this model cannot serve you right now": overloaded (503),
+ * free-tier quota used up (429), model retired for this key (404), or a network failure.
+ * Each Gemini model has its own quota, so the next model in the list is likely to work.
+ */
+function shouldTryNextModel(e: unknown): boolean {
+  if (e instanceof ApiError) return e.status === 429 || e.status === 404 || e.status >= 500;
   return e instanceof TypeError; // network failure in fetch
 }
 
 export class GeminiEngine implements AIEngine {
   readonly provider = "gemini" as const;
   private client: GoogleGenAI;
+  /** Primary model first, then fallbacks (duplicates removed). */
+  private readonly models: string[];
 
   constructor(
     apiKey: string,
@@ -39,70 +51,86 @@ export class GeminiEngine implements AIEngine {
     private readonly timeoutMs: number,
     /** Demo deployments: tell the model the sample-document watermark is expected. */
     private readonly demoDocuments = false,
+    /** Tried in order when the primary model is overloaded, out of quota or unavailable. */
+    fallbackModels: string[] = [],
   ) {
     // Structured JSON output (responseJsonSchema) is not enabled on the SDK's default `v1`
     // API for every model; `v1beta` supports it across the Gemini 2.5+ families.
     this.client = new GoogleGenAI({ apiKey, apiVersion: "v1beta" });
+    this.models = [...new Set([model, ...fallbackModels].filter(Boolean))];
   }
 
-  /** One structured call with a hard timeout, a bounded retry and schema validation. */
-  private async generate<T>(locale: AppLocale, parts: Part[], schema: z.ZodType<T>): Promise<T> {
+  /**
+   * One structured call with a hard overall timeout, model fallback and schema validation.
+   * `meta.onModel` reports which model actually answered (stored with the analysis).
+   */
+  private async generate<T>(locale: AppLocale, parts: Part[], schema: z.ZodType<T>, meta?: CallMeta): Promise<T> {
     const deadline = Date.now() + this.timeoutMs;
     let lastError: unknown;
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      const remaining = deadline - Date.now();
-      if (remaining < 1500) break;
-      try {
-        const response = await this.client.models.generateContent({
-          model: this.model,
-          // The language rule is repeated last: with Devanagari place names in the data,
-          // models otherwise drift between Hindi and Marathi.
-          contents: [{ role: "user", parts: [...parts, { text: outputLanguageReminder(locale) }] }],
-          config: {
-            systemInstruction: systemInstruction(locale, { demoDocuments: this.demoDocuments }),
-            responseMimeType: "application/json",
-            responseJsonSchema: toResponseSchema(schema),
-            temperature: 0.1,
-            abortSignal: AbortSignal.timeout(remaining),
-            httpOptions: { timeout: remaining },
-          },
-        });
-        const text = response.text;
-        if (!text) throw new AIProviderError("INVALID_RESPONSE", "Empty response");
-        let json: unknown;
+    for (const [index, model] of this.models.entries()) {
+      const isLastModel = index === this.models.length - 1;
+      for (let attempt = 1; attempt <= ATTEMPTS_PER_MODEL; attempt++) {
+        const remaining = deadline - Date.now();
+        if (remaining < 1500) throw new AIProviderError("TIMEOUT");
+        // A model that accepts the request but never answers must not use up the whole budget:
+        // while another model is still available, each call gets at most PER_MODEL_TIMEOUT_MS.
+        const callTimeout = isLastModel ? remaining : Math.min(remaining, PER_MODEL_TIMEOUT_MS);
         try {
-          json = JSON.parse(text);
-        } catch {
-          throw new AIProviderError("INVALID_RESPONSE", "Response was not JSON");
+          const response = await this.client.models.generateContent({
+            model,
+            // The language rule is repeated last: with Devanagari place names in the data,
+            // models otherwise drift between Hindi and Marathi.
+            contents: [{ role: "user", parts: [...parts, { text: outputLanguageReminder(locale) }] }],
+            config: {
+              systemInstruction: systemInstruction(locale, { demoDocuments: this.demoDocuments }),
+              responseMimeType: "application/json",
+              responseJsonSchema: toResponseSchema(schema),
+              temperature: 0.1,
+              abortSignal: AbortSignal.timeout(callTimeout),
+              httpOptions: { timeout: callTimeout },
+            },
+          });
+          const text = response.text;
+          if (!text) throw new AIProviderError("INVALID_RESPONSE", "Empty response");
+          let json: unknown;
+          try {
+            json = JSON.parse(text);
+          } catch {
+            throw new AIProviderError("INVALID_RESPONSE", "Response was not JSON");
+          }
+          const parsed = schema.safeParse(clampToLimits(json, schema));
+          if (!parsed.success) throw new AIProviderError("INVALID_RESPONSE", "Response failed schema validation");
+          meta?.onModel?.(model);
+          return parsed.data;
+        } catch (e) {
+          if (e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError")) {
+            // Overall budget spent (or no other model left): give up. Otherwise this model stalled — try the next.
+            if (isLastModel || deadline - Date.now() < 1500) throw new AIProviderError("TIMEOUT");
+            lastError = new AIProviderError("TIMEOUT");
+            break;
+          }
+          lastError = e;
+          // A malformed answer is retried once on the same model, then the next model is tried.
+          if (e instanceof AIProviderError && e.code === "INVALID_RESPONSE") continue;
+          break; // overloaded / out of quota / refused: leave this model
         }
-        const parsed = schema.safeParse(clampToLimits(json, schema));
-        if (!parsed.success) throw new AIProviderError("INVALID_RESPONSE", "Response failed schema validation");
-        return parsed.data;
-      } catch (e) {
-        lastError = e;
-        if (e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError")) {
-          throw new AIProviderError("TIMEOUT");
-        }
-        if (e instanceof AIProviderError) {
-          // A malformed response is retried once; anything else is final.
-          if (e.code !== "INVALID_RESPONSE" || attempt === MAX_ATTEMPTS) throw e;
-          continue;
-        }
-        if (!isRetryable(e) || attempt === MAX_ATTEMPTS) break;
-        await new Promise((r) => setTimeout(r, 800 * attempt));
       }
+      // Requests the API refused outright (bad key, schema not servable, …) would fail on every model.
+      const refused = lastError instanceof ApiError && !shouldTryNextModel(lastError);
+      if (refused) break;
     }
+    if (lastError instanceof AIProviderError) throw lastError;
     if (lastError instanceof ApiError && lastError.status === 429) throw new AIProviderError("RATE_LIMITED");
     // Other 4xx: the request itself was refused (bad key, unknown model, schema not
     // servable). Retrying cannot help; it needs an operator, not "try again later".
-    if (lastError instanceof ApiError && lastError.status >= 400 && lastError.status < 500) {
+    if (lastError instanceof ApiError && lastError.status >= 400 && lastError.status < 500 && lastError.status !== 404) {
       throw new AIProviderError("CONFIG", lastError.message.slice(0, 200));
     }
     if (Date.now() >= deadline) throw new AIProviderError("TIMEOUT");
     throw new AIProviderError("UNAVAILABLE", lastError instanceof Error ? lastError.message.slice(0, 200) : undefined);
   }
 
-  async analyzeDocuments(input: DocumentAnalysisInput) {
+  async analyzeDocuments(input: DocumentAnalysisInput, meta?: CallMeta) {
     const total = input.documents.reduce((s, d) => s + d.bytes.byteLength, 0);
     if (total > MAX_INLINE_BYTES) throw new AIProviderError("INPUT_TOO_LARGE");
     const parts: Part[] = [
@@ -122,10 +150,10 @@ export class GeminiEngine implements AIEngine {
       parts.push({ text: `--- Document ${d.ref}: "${d.title}" (category ${d.category}) ---` });
       parts.push({ inlineData: { mimeType: d.mimeType, data: d.bytes.toString("base64") } });
     }
-    return this.generate(input.locale, parts, DocumentAnalysisSchema);
+    return this.generate(input.locale, parts, DocumentAnalysisSchema, meta);
   }
 
-  async reviewIncome(input: IncomeReviewInput) {
+  async reviewIncome(input: IncomeReviewInput, meta?: CallMeta) {
     const parts: Part[] = [
       {
         text: [
@@ -138,10 +166,10 @@ export class GeminiEngine implements AIEngine {
         ].join("\n\n"),
       },
     ];
-    return this.generate(input.locale, parts, IncomeReviewSchema);
+    return this.generate(input.locale, parts, IncomeReviewSchema, meta);
   }
 
-  async summariseCase(input: CaseSummaryInput) {
+  async summariseCase(input: CaseSummaryInput, meta?: CallMeta) {
     const parts: Part[] = [
       {
         text: [
@@ -157,10 +185,10 @@ export class GeminiEngine implements AIEngine {
         ].join("\n\n"),
       },
     ];
-    return this.generate(input.locale, parts, CaseSummarySchema);
+    return this.generate(input.locale, parts, CaseSummarySchema, meta);
   }
 
-  async draftRemarks(input: DraftRemarksInput) {
+  async draftRemarks(input: DraftRemarksInput, meta?: CallMeta) {
     const parts: Part[] = [
       {
         text: [
@@ -173,6 +201,6 @@ export class GeminiEngine implements AIEngine {
         ].join("\n\n"),
       },
     ];
-    return this.generate(input.locale, parts, DraftRemarksSchema);
+    return this.generate(input.locale, parts, DraftRemarksSchema, meta);
   }
 }

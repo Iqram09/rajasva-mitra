@@ -92,13 +92,19 @@ export interface DraftRemarksInput {
   income: IncomeReviewInput["assessment"] | null;
 }
 
+/** Per-call information an engine can report back (e.g. which fallback model answered). */
+export interface CallMeta {
+  onModel?: (model: string) => void;
+}
+
 export interface AIEngine {
   readonly provider: "gemini" | "demo";
+  /** The configured (primary) model. */
   readonly model: string;
-  analyzeDocuments(input: DocumentAnalysisInput): Promise<DocumentAnalysis>;
-  reviewIncome(input: IncomeReviewInput): Promise<IncomeReview>;
-  summariseCase(input: CaseSummaryInput): Promise<CaseSummary>;
-  draftRemarks(input: DraftRemarksInput): Promise<DraftRemarks>;
+  analyzeDocuments(input: DocumentAnalysisInput, meta?: CallMeta): Promise<DocumentAnalysis>;
+  reviewIncome(input: IncomeReviewInput, meta?: CallMeta): Promise<IncomeReview>;
+  summariseCase(input: CaseSummaryInput, meta?: CallMeta): Promise<CaseSummary>;
+  draftRemarks(input: DraftRemarksInput, meta?: CallMeta): Promise<DraftRemarks>;
 }
 
 export class AIProviderError extends Error {

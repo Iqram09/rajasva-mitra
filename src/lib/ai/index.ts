@@ -19,7 +19,8 @@ export function getEngine(): AIEngine | null {
   if (engine !== undefined) return engine;
   const e = env();
   if (e.AI_MODE === "disabled") engine = null;
-  else if (e.AI_MODE === "live") engine = new GeminiEngine(e.GEMINI_API_KEY!, e.GEMINI_MODEL, e.AI_TIMEOUT_MS, e.DEMO_MODE);
+  else if (e.AI_MODE === "live")
+    engine = new GeminiEngine(e.GEMINI_API_KEY!, e.GEMINI_MODEL, e.AI_TIMEOUT_MS, e.DEMO_MODE, e.GEMINI_FALLBACK_MODELS);
   else engine = new DemoEngine();
   return engine;
 }
