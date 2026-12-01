@@ -48,7 +48,6 @@ next-env.d.ts
 /blob-report
 !.env.example
 
-# editor / agent tooling files
+# editor and framework-generated tooling files
 /.vscode
 AGENTS.md
-CLAUDE.md
