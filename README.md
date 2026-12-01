@@ -26,7 +26,7 @@ listed on the login page (see [Demo login credentials](#21-demo-login-credential
 4. [Government workflow research](#4-government-workflow-research)
 5. [Limitations of the manual process](#5-limitations-of-the-manual-process)
 6. [Proposed solution](#6-proposed-solution)
-7. [Screenshots](#7-screenshots)
+7. [How to use Rajasva Mitra](#7-how-to-use-rajasva-mitra)
 8. [Workflow diagram](#8-workflow-diagram)
 9. [Features](#9-features)
 10. [AI assistance at each stage](#10-ai-assistance-at-each-stage)
@@ -107,40 +107,155 @@ as an explicit assumption in **[docs/research.md](docs/research.md)**.
 - An **append-only audit trail** for every change, enforced by the database.
 - **Hindi-first** UI with English and Marathi, designed for office desktops and phones.
 
-## 7. Screenshots
+## 7. How to use Rajasva Mitra
 
-All screenshots are of this application with the seeded fictional data.
+A step-by-step walk-through of one application — **Vijay More**, a fictional applicant —
+going through all three officer stages. Every screenshot is the real application running
+on the seeded demo data, with **live AI from Google Gemini (`gemini-3.1-flash-lite`)**.
+You can follow the same steps on the [live demo](https://rajasva-mitra.vercel.app).
 
-|                                                                                                                    |                                                                                               |
-| ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| ![Login (Hindi)](docs/screenshots/01-login-hindi.png) Login with demo accounts (Hindi default)                     | ![Dashboard (Hindi)](docs/screenshots/02-dashboard-hindi.png) Clerk dashboard in Hindi        |
-| ![Dashboard (English)](docs/screenshots/03-dashboard-english.png) Prioritised queue and statistics                 | ![Applications](docs/screenshots/04-applications.png) Searchable, filterable application list |
-| ![Workspace](docs/screenshots/05-application-workspace.png) Application workspace with AI document analysis        | ![Checklist](docs/screenshots/06-verification-checklist.png) Stage checklist and documents    |
-| ![Income review](docs/screenshots/07-income-review.png) Income ledger (₹2,40,000 declared vs ₹2,76,000 documented) | ![Final review](docs/screenshots/08-final-review-summary.png) Final review with case summary  |
-| ![Audit timeline](docs/screenshots/09-audit-timeline.png) Append-only activity history                             | ![Analytics](docs/screenshots/10-analytics.png) Reports and analytics                         |
-| ![Marathi](docs/screenshots/11-dashboard-marathi.png) Marathi interface                                            | ![Mobile](docs/screenshots/13-mobile-application-hindi.png) Mobile workspace (Hindi)          |
+> All people, addresses and documents are fictional. Nothing here is an official
+> government system, and no certificate produced by it is valid.
 
-### Interface redesign (before / after)
+### Step 1 — Sign in
 
-The frontend was redesigned on 1 December 2026 without changing the database schema, workflow
-rules, permissions, API contracts or AI behaviour. Screenshots of the previous interface,
-captured from the same seeded data just before the redesign, are kept in
-[`docs/screenshots/before/`](docs/screenshots/before/).
+Open the site and pick a demo role on the right; the form fills itself (password
+`Demo@12345` for every account). Press **Sign in**. The interface opens in Hindi by
+default — switch to **मराठी** or **English** at the top right at any time.
 
-| Before                                                                    | After                                                             |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| ![Dashboard before](docs/screenshots/before/03-dashboard-english.png)     | ![Dashboard after](docs/screenshots/03-dashboard-english.png)     |
-| ![Workspace before](docs/screenshots/before/05-application-workspace.png) | ![Workspace after](docs/screenshots/05-application-workspace.png) |
-| ![Login before](docs/screenshots/before/01-login-hindi.png)               | ![Login after](docs/screenshots/01-login-hindi.png)               |
+![Sign-in page with demo accounts](docs/screenshots/01-sign-in.png)
 
-**Design system** (`src/app/globals.css`, `src/components/common/*`):
+| Role (designation)               | Demo e-mail                 | What this role does                         |
+| -------------------------------- | --------------------------- | ------------------------------------------- |
+| Tehsil Clerk                     | `clerk@rajasva.example`     | Registers applications, verifies documents  |
+| Awwal Karkun (secondary review)  | `karkun@rajasva.example`    | Reviews the income evidence                 |
+| Nayab Tahsildar (final decision) | `tahsildar@rajasva.example` | Approves, rejects or returns                |
+| Administrator                    | `admin@rajasva.example`     | Manages users; cannot take workflow actions |
 
-- **Colour:** navy `#142D4E` for primary actions, blue `#2563EB` for links, focus and active navigation, a `#F6F8FB` background with white cards and `#E4E7EC` borders. Green, amber and red are reserved for workflow state (approved, at risk, overdue) and always appear with an icon and a text label.
-- **Type:** Geist for Latin text and Noto Sans Devanagari for Hindi and Marathi. Devanagari text gets taller line height and no letter-spacing, so matras and conjuncts are not clipped or broken.
-- **Shape:** 8px controls, 12px cards, subtle borders, restrained shadows, 150–200 ms transitions. All motion is disabled under `prefers-reduced-motion`.
-- **Shell:** a white sidebar (248px, collapsible to an icon rail, remembered per browser) with Workspace / Management / Preferences groups, breadcrumbs, a compact demo banner, and a slide-out menu below 1024px.
-- **Accessibility:** a visible focus ring everywhere, 44px touch targets on touch screens, labelled controls, `aria-current` on navigation, and status shown as icon plus text, never colour alone.
-- **AI versus officer:** AI output sits in tinted cards tagged "AI-generated" (or "Demo mode"), while officer-recorded checks carry an "Officer-verified" tag.
+### Step 2 — See what needs attention
+
+The **Overview** shows how many applications are pending, urgent (3 days or less to the
+15-day deadline), overdue and approved; the workflow pipeline with live counts per stage;
+your own work queue (overdue rows are marked in red); and a **Needs attention** panel
+that says _why_ each case is listed. Every card and number is a link to the filtered list.
+
+![Overview dashboard](docs/screenshots/02-overview.png)
+
+### Step 3 — Find the application
+
+Open **All applications** (or **My tasks** for only your own cases). Search by
+reference number or name, filter by status, priority, locality or dates, and remove
+any filter with one click on its chip.
+
+![Application list with filters](docs/screenshots/03-find-application.png)
+
+### Step 4 — Open the case
+
+The case page shows who the applicant is, the service deadline and days left, the
+officer responsible, and a stepper with the four workflow stages. The tabs jump to
+**Actions**, **Overview**, **Documents**, **Verification**, **AI assistant** and
+**Activity history**.
+
+![Case workspace](docs/screenshots/04-case-workspace.png)
+
+### Step 5 — Review the documents
+
+Click **Preview** on any document to read it without leaving the page. Each document
+carries its category, version and verification status; officers record their own
+verification (with remarks) under it.
+
+![Document preview](docs/screenshots/05-document-preview.png)
+
+### Step 6 — Ask the AI to check the documents
+
+In **AI evidence review**, press **Run analysis** on _Document analysis_. Gemini reads the
+documents and lists mismatches in names, addresses, income or dates, with the evidence
+and a suggested manual check for each finding. Here everything matches, so there are
+no findings. AI output is always tagged **AI-generated** — it cannot approve, reject or
+change the application.
+
+![AI document analysis](docs/screenshots/06-ai-document-analysis.png)
+
+### Step 7 — Complete the checklist
+
+Mark each check **Verified** (one click), or **Needs clarification** / **Missing** with a
+mandatory remark. Results you record are tagged **Officer-verified**. The forward button
+stays locked until every check is complete.
+
+![Verification checklist](docs/screenshots/07-checklist.png)
+
+### Step 8 — Forward to the Awwal Karkun
+
+Press **Forward to Awwal Karkun**, add remarks if you wish, and confirm. The application
+moves to secondary review and is assigned automatically; the step is written to the
+append-only audit trail.
+
+![Forward dialog](docs/screenshots/08-forward.png)
+
+### Step 9 — Secondary review: record the income evidence
+
+Sign in as the **Awwal Karkun**. In the income ledger, add the income shown in the
+evidence (here ₹16,500 per month from the salary certificate). The system — not the
+AI — annualises it and compares it with the declared income.
+
+![Income ledger](docs/screenshots/09-income-ledger.png)
+
+Then run **Income review**: Gemini explains the system's calculation in plain language and
+suggests clarification questions and verification steps.
+
+![AI income review](docs/screenshots/10-ai-income-review.png)
+
+Complete this stage's checklist and forward to the Nayab Tahsildar.
+
+### Step 10 — Final decision by the Nayab Tahsildar
+
+Sign in as the **Nayab Tahsildar** and run **Application summary** for a one-page view of
+completed checks, outstanding issues and key evidence. The summary never recommends a
+decision.
+
+![AI case summary](docs/screenshots/11-ai-case-summary.png)
+
+Complete the final checklist and press **Approve** (or **Reject** / **Return**, which need
+a written reason). Approval needs an explicit confirmation that the decision is the
+officer's own and not the AI's.
+
+![Approval confirmation](docs/screenshots/12-approve.png)
+
+### Step 11 — Certificate and audit trail
+
+After approval the case shows the decision, who made it and when, and a watermarked
+**demo certificate** to download. **Activity history** lists every action — who, what,
+when, the state change and remarks — and cannot be edited or deleted.
+
+![Approved application](docs/screenshots/13-approved.png)
+
+![Activity history](docs/screenshots/14-activity-history.png)
+
+### Step 12 — Reports
+
+**Reports and analytics** (available to every role) shows volumes,
+processing times, overdue and return rates, and AI usage — all calculated live from the
+data. Proposed pilot targets are shown separately and are clearly marked as targets, not
+results.
+
+![Reports and analytics](docs/screenshots/15-analytics.png)
+
+### Step 13 — Hindi, Marathi and mobile
+
+Every screen is available in Hindi, Marathi and English, and works on a phone: the
+navigation moves into a menu and a **Take action** button stays at the bottom of a case.
+
+| Hindi                                                        | Marathi                                                          |
+| ------------------------------------------------------------ | ---------------------------------------------------------------- |
+| ![Overview in Hindi](docs/screenshots/16-overview-hindi.png) | ![Overview in Marathi](docs/screenshots/17-overview-marathi.png) |
+
+| Phone — overview                                           | Phone — case                                       |
+| ---------------------------------------------------------- | -------------------------------------------------- |
+| ![Phone overview](docs/screenshots/18-mobile-overview.png) | ![Phone case](docs/screenshots/19-mobile-case.png) |
+
+To regenerate these screenshots, run `scripts/screenshots.ts` against a locally seeded
+instance (instructions at the top of the script); it walks the same application through
+the workflow.
 
 ## 8. Workflow diagram
 
@@ -181,7 +296,7 @@ flowchart TD
 
 **Modes** (`AI_MODE`):
 
-- `live` — Google Gemini via the official `@google/genai` SDK, structured JSON output (`responseJsonSchema`) validated with Zod; model configurable (`GEMINI_MODEL`, default `gemini-2.5-flash`).
+- `live` — Google Gemini via the official `@google/genai` SDK, structured JSON output (`responseJsonSchema`) validated with Zod; model configurable (`GEMINI_MODEL`, default `gemini-3.1-flash-lite`).
 - `demo` — the default when no key is configured. A **deterministic, rule-based simulation** that reads the text layer of the (fictional) PDFs. Every result is labelled "Demo mode · rule-based simulation (not AI)" and stored with provider `demo`. It is never presented as live AI.
 - `disabled` — no assistance; the workflow works fully.
 
@@ -327,7 +442,7 @@ Generate a secret with `openssl rand -base64 48` (or `node -e "console.log(requi
 | `APP_URL`                                   | no                             | Public base URL.                                                                |
 | `AI_MODE`                                   | no                             | `demo` (default), `live` or `disabled`.                                         |
 | `GEMINI_API_KEY`                            | when `AI_MODE=live`            | Server-side only; never exposed to the browser.                                 |
-| `GEMINI_MODEL`                              | no                             | Default `gemini-2.5-flash`.                                                     |
+| `GEMINI_MODEL`                              | no                             | Default `gemini-3.1-flash-lite`.                                                |
 | `AI_TIMEOUT_MS`                             | no                             | Default 45000.                                                                  |
 | `AI_RATE_LIMIT_PER_MINUTE`                  | no                             | Per officer, default 10.                                                        |
 | `STORAGE_DRIVER`                            | no                             | `local` (default) or `supabase`.                                                |
@@ -461,7 +576,7 @@ always use `STORAGE_DRIVER=supabase` there.
 
 - No citizen portal, government integrations, payments, OTP or digital signatures.
 - Demo mode reads only the text layer of PDFs; images are not read without live AI.
-- The live Gemini engine was checked **manually** on 1 December 2026 with `gemini-2.5-flash` on the Gemini API free tier. All four tasks returned valid structured results on seeded applications, including the prompt-injection scenario (reported as a HIGH finding, not obeyed) and the unreadable scan. `gemini-3.8-flash` returned HTTP 503 ("high demand") throughout that session, so it has not been verified. Automated tests and CI use the demo engine only; they never call Gemini.
+- The live Gemini engine was checked **manually** on 1 December 2026 on the Gemini API free tier: first with `gemini-2.5-flash` (all four tasks, including the prompt-injection scenario — reported as a HIGH finding, not obeyed — and the unreadable scan), then with `gemini-3.1-flash-lite`, which produced the AI screenshots in section 7 and is now the default because `gemini-2.5-flash` and `gemini-3.8-flash` were returning HTTP 503 ("high demand"). Automated tests and CI use the demo engine only; they never call Gemini.
 - The free tier allows only a few requests per minute per model. Under load, officers will see the "assistant could not complete this request" message and continue manually, as designed.
 - Hindi/Marathi translations were written for this prototype and should be reviewed by native-speaking revenue staff.
 - Tehsil/taluka jurisdiction, Talathi reports and certificate validity rules are not modelled (see `docs/research.md`).

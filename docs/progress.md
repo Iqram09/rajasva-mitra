@@ -25,7 +25,7 @@ Last updated: 1 December 2026.
 - Cache Components disabled — all pages are per-user dynamic data.
 - Priority levels map to exact deadline windows so UI and DB filters agree (escalation rule dropped for transparency).
 - Marathi numbers use en-IN grouping (ICU's `mr-IN` groups as 240,000).
-- Default Gemini model `gemini-2.5-flash`; configurable via `GEMINI_MODEL`. `gemini-3.8-flash` was the original default but returned HTTP 503 ("high demand") on every call during live verification, so the demo uses the model that responded reliably.
+- Default Gemini model `gemini-3.1-flash-lite` (was `gemini-2.5-flash`, which hit free-tier quota and HTTP 503 during demos); configurable via `GEMINI_MODEL`. `gemini-3.8-flash` was the original default but returned HTTP 503 ("high demand") on every call during live verification, so the demo uses the model that responded reliably.
 - Gemini client pinned to the `v1beta` API: structured JSON output is refused on `v1` for some models.
 - The response schema sent to Gemini carries structure, types and enums only; length/count limits made the document-analysis schema unservable ("too many states"). Limits are enforced server-side by clamping, then strict Zod validation.
 - Language preference: saved in the `NEXT_LOCALE` cookie and on the user profile; browser `Accept-Language` is ignored so Hindi stays the default.
