@@ -120,6 +120,28 @@ All screenshots are of this application with the seeded fictional data.
 | ![Audit timeline](docs/screenshots/09-audit-timeline.png) Append-only activity history                             | ![Analytics](docs/screenshots/10-analytics.png) Reports and analytics                         |
 | ![Marathi](docs/screenshots/11-dashboard-marathi.png) Marathi interface                                            | ![Mobile](docs/screenshots/13-mobile-application-hindi.png) Mobile workspace (Hindi)          |
 
+### Interface redesign (before / after)
+
+The frontend was redesigned on 1 December 2026 without changing the database schema, workflow
+rules, permissions, API contracts or AI behaviour. Screenshots of the previous interface,
+captured from the same seeded data just before the redesign, are kept in
+[`docs/screenshots/before/`](docs/screenshots/before/).
+
+| Before                                                                    | After                                                             |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| ![Dashboard before](docs/screenshots/before/03-dashboard-english.png)     | ![Dashboard after](docs/screenshots/03-dashboard-english.png)     |
+| ![Workspace before](docs/screenshots/before/05-application-workspace.png) | ![Workspace after](docs/screenshots/05-application-workspace.png) |
+| ![Login before](docs/screenshots/before/01-login-hindi.png)               | ![Login after](docs/screenshots/01-login-hindi.png)               |
+
+**Design system** (`src/app/globals.css`, `src/components/common/*`):
+
+- **Colour:** navy `#142D4E` for primary actions, blue `#2563EB` for links, focus and active navigation, a `#F6F8FB` background with white cards and `#E4E7EC` borders. Green, amber and red are reserved for workflow state (approved, at risk, overdue) and always appear with an icon and a text label.
+- **Type:** Geist for Latin text and Noto Sans Devanagari for Hindi and Marathi. Devanagari text gets taller line height and no letter-spacing, so matras and conjuncts are not clipped or broken.
+- **Shape:** 8px controls, 12px cards, subtle borders, restrained shadows, 150–200 ms transitions. All motion is disabled under `prefers-reduced-motion`.
+- **Shell:** a white sidebar (248px, collapsible to an icon rail, remembered per browser) with Workspace / Management / Preferences groups, breadcrumbs, a compact demo banner, and a slide-out menu below 1024px.
+- **Accessibility:** a visible focus ring everywhere, 44px touch targets on touch screens, labelled controls, `aria-current` on navigation, and status shown as icon plus text, never colour alone.
+- **AI versus officer:** AI output sits in tinted cards tagged "AI-generated" (or "Demo mode"), while officer-recorded checks carry an "Officer-verified" tag.
+
 ## 8. Workflow diagram
 
 ```mermaid
@@ -179,7 +201,7 @@ flowchart TD
 | Area               | Choice                                                                                        |
 | ------------------ | --------------------------------------------------------------------------------------------- |
 | Framework          | Next.js 16 (App Router, server components, server actions), React 19, TypeScript (strict)     |
-| UI                 | Tailwind CSS 4, shadcn/ui (Radix), Lucide icons, Recharts                                     |
+| UI                 | Tailwind CSS 4, shadcn/ui (Radix), Lucide icons, Recharts, Geist + Noto Sans Devanagari       |
 | Forms & validation | React Hook Form, Zod 4 (shared client/server schemas)                                         |
 | i18n               | next-intl 4 (Hindi default, English, Marathi)                                                 |
 | Database           | PostgreSQL 17 (local Docker) / Supabase PostgreSQL; Prisma ORM 7 with the `pg` driver adapter |

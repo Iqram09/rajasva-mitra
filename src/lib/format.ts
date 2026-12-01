@@ -68,3 +68,15 @@ export function formatPercent(locale: string, ratio: number | null): string {
 export function isoDay(d: Date): string {
   return new Date(d.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 }
+
+/** Weekday and full date in IST, e.g. "Tuesday, 1 December 2026" (dashboard greeting). */
+export function formatLongDate(locale: string, d: Date | string): string {
+  return new Intl.DateTimeFormat(tag(locale), {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: TZ,
+    numberingSystem: "latn",
+  }).format(new Date(d));
+}

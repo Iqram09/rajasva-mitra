@@ -31,7 +31,7 @@ export interface TimelineEvent {
   actor: { name: string; designation: string } | null;
 }
 
-const ICON: Partial<Record<WorkflowAction, typeof Inbox>> = {
+export const EVENT_ICON: Partial<Record<WorkflowAction, typeof Inbox>> = {
   CREATED: Inbox,
   ASSIGNED: UserCog,
   VERIFICATION_STARTED: Play,
@@ -57,22 +57,22 @@ export function Timeline({ events }: { events: TimelineEvent[] }) {
   if (events.length === 0) return <p className="text-muted-foreground text-sm">{t("history.empty")}</p>;
 
   return (
-    <ol className="relative space-y-4 border-l border-slate-200 pl-5" data-testid="timeline">
+    <ol className="relative space-y-5 border-l border-[#e4e7ec] pl-6" data-testid="timeline">
       {events.map((e) => {
-        const Icon = ICON[e.action] ?? ListChecks;
+        const Icon = EVENT_ICON[e.action] ?? ListChecks;
         const meta = (e.metadata ?? {}) as Record<string, unknown>;
         const corrections = meta.corrections && typeof meta.corrections === "object" ? Object.keys(meta.corrections as object) : [];
         const statusChanged = e.toStatus && e.fromStatus !== e.toStatus;
         return (
           <li key={e.id} className="relative" data-action={e.action}>
             <span
-              className="text-navy absolute top-0.5 -left-[31px] flex size-6 items-center justify-center rounded-full border bg-white"
+              className="text-navy absolute top-0 -left-[39px] flex size-7 items-center justify-center rounded-full border bg-white shadow-xs"
               aria-hidden
             >
               <Icon className="size-3.5" />
             </span>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <p className="text-sm font-medium">{describeEvent(t, e)}</p>
+              <p className="text-foreground text-sm font-medium">{describeEvent(t, e)}</p>
               <time className="text-muted-foreground text-xs tabular-nums" dateTime={new Date(e.createdAt).toISOString()}>
                 {formatDateTime(locale, e.createdAt)}
               </time>
@@ -83,9 +83,13 @@ export function Timeline({ events }: { events: TimelineEvent[] }) {
             </p>
             {statusChanged && (
               <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-                {e.fromStatus && <span className="bg-muted rounded px-1.5 py-0.5">{t(`status.${e.fromStatus}`)}</span>}
+                {e.fromStatus && (
+                  <span className="rounded-full border bg-[#f9fafb] px-2 leading-5 text-[#475467]">{t(`status.${e.fromStatus}`)}</span>
+                )}
                 <ArrowRight className="text-muted-foreground size-3" aria-hidden />
-                <span className="bg-muted rounded px-1.5 py-0.5 font-medium">{t(`status.${e.toStatus}`)}</span>
+                <span className="text-foreground rounded-full border border-[#b2c3da] bg-[#eef2f7] px-2 leading-5 font-medium">
+                  {t(`status.${e.toStatus}`)}
+                </span>
               </p>
             )}
             {corrections.length > 0 && (
@@ -103,7 +107,9 @@ export function Timeline({ events }: { events: TimelineEvent[] }) {
               </p>
             )}
             {e.remarks && (
-              <p className="border-navy/30 bg-muted/50 mt-1 rounded-md border-l-2 px-2.5 py-1.5 text-sm whitespace-pre-line">{e.remarks}</p>
+              <p className="text-foreground mt-2 rounded-lg border-l-2 border-[#b2c3da] bg-[#f9fafb] px-3 py-2 text-sm whitespace-pre-line">
+                {e.remarks}
+              </p>
             )}
           </li>
         );

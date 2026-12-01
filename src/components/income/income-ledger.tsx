@@ -26,13 +26,13 @@ export interface IncomeEntryView {
 }
 
 const SOURCES: IncomeSource[] = ["SALARY", "BUSINESS", "AGRICULTURE", "PENSION", "RENTAL", "OTHER"];
-const selectCls = "h-10 w-full rounded-md border border-input bg-white px-2.5 text-sm";
+const selectCls = "select-native";
 
 const STATUS_STYLE = {
-  NO_EVIDENCE: { cls: "border-slate-200 bg-slate-50 text-slate-700", Icon: CircleSlash },
-  MATCH: { cls: "border-green-200 bg-success-soft text-success", Icon: CheckCircle2 },
-  WITHIN_TOLERANCE: { cls: "border-green-200 bg-success-soft text-success", Icon: Info },
-  DISCREPANCY: { cls: "border-red-200 bg-danger-soft text-danger", Icon: AlertTriangle },
+  NO_EVIDENCE: { cls: "border-border bg-[#f9fafb] text-[#344054]", Icon: CircleSlash },
+  MATCH: { cls: "border-success-border bg-success-soft text-success", Icon: CheckCircle2 },
+  WITHIN_TOLERANCE: { cls: "border-success-border bg-success-soft text-success", Icon: Info },
+  DISCREPANCY: { cls: "border-danger-border bg-danger-soft text-danger", Icon: AlertTriangle },
 } as const;
 
 export function IncomeLedger({
@@ -67,18 +67,18 @@ export function IncomeLedger({
   return (
     <div className="space-y-3" data-testid="income-ledger">
       <p className="text-muted-foreground text-xs">{t("income.subtitle")}</p>
-      <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <div className="rounded-md border p-2.5">
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-lg border bg-[#f9fafb] px-3 py-2.5">
           <dt className="text-muted-foreground text-xs">{t("income.declared")}</dt>
           <dd className="text-lg font-semibold tabular-nums">{formatINR(locale, assessment.declaredAnnual)}</dd>
         </div>
-        <div className="rounded-md border p-2.5">
+        <div className="rounded-lg border bg-[#f9fafb] px-3 py-2.5">
           <dt className="text-muted-foreground text-xs">{t("income.supported")}</dt>
           <dd className="text-lg font-semibold tabular-nums" data-testid="supported-income">
             {formatINR(locale, assessment.supportedAnnual)}
           </dd>
         </div>
-        <div className="rounded-md border p-2.5">
+        <div className="rounded-lg border bg-[#f9fafb] px-3 py-2.5">
           <dt className="text-muted-foreground text-xs">{t("income.difference")}</dt>
           <dd className="text-lg font-semibold tabular-nums">
             {assessment.difference > 0 ? "+" : assessment.difference < 0 ? "−" : ""}
@@ -91,19 +91,19 @@ export function IncomeLedger({
           </dd>
         </div>
       </dl>
-      <p className={cn("flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium", cls)} data-testid="income-status">
+      <p className={cn("flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium", cls)} data-testid="income-status">
         <Icon className="size-4" aria-hidden />
         {t(`income.status.${assessment.status}`)}
       </p>
 
       {entries.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("income.empty")}</p>
+        <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-5 text-center text-sm">{t("income.empty")}</p>
       ) : (
-        <ul className="divide-y rounded-md border">
+        <ul className="divide-y rounded-xl border bg-white">
           {entries.map((e) => {
             const line = assessment.lines.find((l) => l.entryId === e.id);
             return (
-              <li key={e.id} className="flex flex-wrap items-start gap-2 p-2.5 text-sm">
+              <li key={e.id} className="flex flex-wrap items-start gap-3 px-4 py-3 text-sm">
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">
                     {t(`incomeSource.${e.source}`)} — {e.description}
@@ -118,7 +118,10 @@ export function IncomeLedger({
                   {line && line.flags.length > 0 && (
                     <ul className="mt-1 flex flex-wrap gap-1">
                       {line.flags.map((f) => (
-                        <li key={f} className="bg-warning-soft text-warning-text rounded border border-amber-200 px-1.5 py-0.5 text-xs">
+                        <li
+                          key={f}
+                          className="border-warning-border bg-warning-soft text-warning-text rounded-full border px-2 text-xs leading-5 font-medium"
+                        >
                           {t(`income.flags.${f}`)}
                         </li>
                       ))}
@@ -159,7 +162,7 @@ export function IncomeLedger({
             </Button>
           ) : (
             <form
-              className="grid gap-3 rounded-md border p-3 sm:grid-cols-2"
+              className="grid gap-3 rounded-xl border bg-[#f9fafb] p-4 sm:grid-cols-2"
               onSubmit={(ev) => {
                 ev.preventDefault();
                 run(

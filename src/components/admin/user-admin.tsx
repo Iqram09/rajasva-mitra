@@ -33,23 +33,23 @@ export function UserAdmin({ users, selfId }: { users: UserRow[]; selfId: string 
 
   return (
     <div className="space-y-4">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto rounded-xl border">
         <table className="w-full text-sm" data-testid="users-table">
-          <thead className="text-muted-foreground border-b text-left text-xs">
+          <thead className="text-muted-foreground border-b bg-[#f9fafb] text-left text-xs">
             <tr>
-              <th scope="col" className="py-2 pr-3 font-medium">
+              <th scope="col" className="px-4 py-3 font-medium">
                 {t("settings.name")}
               </th>
-              <th scope="col" className="py-2 pr-3 font-medium">
+              <th scope="col" className="px-4 py-3 font-medium">
                 {t("settings.role")}
               </th>
-              <th scope="col" className="py-2 pr-3 font-medium">
+              <th scope="col" className="px-4 py-3 font-medium">
                 {t("settings.assigned")}
               </th>
-              <th scope="col" className="py-2 pr-3 font-medium">
+              <th scope="col" className="px-4 py-3 font-medium">
                 {t("settings.lastLogin")}
               </th>
-              <th scope="col" className="py-2 font-medium">
+              <th scope="col" className="px-4 py-3 font-medium">
                 <span className="sr-only">{t("list.columns.actions")}</span>
               </th>
             </tr>
@@ -57,18 +57,28 @@ export function UserAdmin({ users, selfId }: { users: UserRow[]; selfId: string 
           <tbody className="divide-y">
             {users.map((u) => (
               <tr key={u.id}>
-                <td className="py-2 pr-3">
-                  <div className="font-medium">{u.name}</div>
+                <td className="px-4 py-3">
+                  <div className="text-foreground font-medium">{u.name}</div>
                   <div className="text-muted-foreground text-xs">{u.email}</div>
                 </td>
-                <td className="py-2 pr-3">
+                <td className="px-4 py-3">
                   {t(`roles.${u.role}`)}
                   <div className="text-muted-foreground text-xs">{u.designation}</div>
                 </td>
-                <td className="py-2 pr-3 tabular-nums">{u._count.assignedApplications}</td>
-                <td className="py-2 pr-3 text-xs">{u.lastLoginAt ? formatDateTime(locale, u.lastLoginAt) : t("settings.never")}</td>
-                <td className="py-2 text-right">
-                  <span className="mr-2 text-xs">{u.isActive ? t("settings.active") : t("settings.inactive")}</span>
+                <td className="px-4 py-3 tabular-nums">{u._count.assignedApplications}</td>
+                <td className="text-muted-foreground px-4 py-3 text-xs">
+                  {u.lastLoginAt ? formatDateTime(locale, u.lastLoginAt) : t("settings.never")}
+                </td>
+                <td className="px-4 py-3 text-right whitespace-nowrap">
+                  <span
+                    className={
+                      u.isActive
+                        ? "border-success-border bg-success-soft text-success mr-2 inline-flex rounded-full border px-2 text-xs leading-5 font-medium"
+                        : "text-muted-foreground mr-2 inline-flex rounded-full border bg-[#f9fafb] px-2 text-xs leading-5 font-medium"
+                    }
+                  >
+                    {u.isActive ? t("settings.active") : t("settings.inactive")}
+                  </span>
                   {u.id !== selfId && (
                     <Button
                       size="sm"
@@ -87,7 +97,7 @@ export function UserAdmin({ users, selfId }: { users: UserRow[]; selfId: string 
       </div>
 
       <form
-        className="grid gap-3 rounded-md border p-3 sm:grid-cols-2"
+        className="grid gap-3 rounded-xl border bg-[#f9fafb] p-4 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
           setErrors({});
@@ -111,7 +121,6 @@ export function UserAdmin({ users, selfId }: { users: UserRow[]; selfId: string 
               autoComplete={k === "password" ? "new-password" : "off"}
               value={form[k]}
               onChange={(e) => setForm({ ...form, [k]: e.target.value })}
-              className="h-10"
               aria-invalid={!!errors[k]}
             />
             {errors[k]?.[0] && <p className="text-danger text-sm">{t(`validation.${errors[k][0]}`)}</p>}
@@ -121,7 +130,7 @@ export function UserAdmin({ users, selfId }: { users: UserRow[]; selfId: string 
           <Label htmlFor="u-role">{t("settings.role")}</Label>
           <select
             id="u-role"
-            className="border-input h-10 w-full rounded-md border bg-white px-2.5 text-sm"
+            className="select-native"
             value={form.role}
             onChange={(e) => setForm({ ...form, role: e.target.value as Role })}
           >
@@ -133,7 +142,7 @@ export function UserAdmin({ users, selfId }: { users: UserRow[]; selfId: string 
           </select>
         </div>
         <div className="flex items-end">
-          <Button type="submit" size="lg" disabled={pending}>
+          <Button type="submit" disabled={pending} className="h-10">
             {pending && <Loader2 className="animate-spin" aria-hidden />}
             {t("settings.addUser")}
           </Button>

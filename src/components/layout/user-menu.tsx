@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
+import { ChevronDown, LogOut, Settings } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { InitialsAvatar } from "@/components/common/page";
 import { Link } from "@/i18n/navigation";
 import { logoutAction } from "@/features/auth/actions";
 import type { Role } from "@/generated/prisma/enums";
@@ -19,33 +20,34 @@ export function UserMenu({ name, role, email }: { name: string; role: Role; emai
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="hover:bg-muted flex min-h-10 items-center gap-2 rounded-md px-2 text-left"
+        className="flex min-h-10 items-center gap-2.5 rounded-lg py-1 pr-1.5 pl-1 text-left transition-colors duration-150 hover:bg-[#f2f4f7] aria-expanded:bg-[#f2f4f7]"
         aria-label={t("nav.profile")}
         data-testid="user-menu"
       >
-        <span className="bg-navy flex size-8 items-center justify-center rounded-full text-white" aria-hidden>
-          <UserRound className="size-4" />
+        <InitialsAvatar name={name} tone="brand" />
+        <span className="hidden max-w-44 flex-col leading-tight xl:flex">
+          <span className="text-foreground truncate text-sm font-medium">{name}</span>
+          <span className="text-muted-foreground truncate text-xs">{t(`roles.${role}`)}</span>
         </span>
-        <span className="hidden flex-col leading-tight md:flex">
-          <span className="text-sm font-medium">{name}</span>
-          <span className="text-muted-foreground text-xs">{t(`roles.${role}`)}</span>
-        </span>
-        <ChevronDown className="text-muted-foreground size-4" aria-hidden />
+        <ChevronDown className="text-muted-foreground hidden size-4 sm:block" aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuLabel className="font-normal">
-          <div className="font-medium">{name}</div>
-          <div className="text-muted-foreground text-xs">{t(`roles.${role}`)}</div>
-          <div className="text-muted-foreground truncate text-xs">{email}</div>
+      <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuLabel className="flex items-center gap-2.5 py-2 font-normal">
+          <InitialsAvatar name={name} tone="brand" className="size-9" />
+          <span className="min-w-0">
+            <span className="text-foreground block truncate text-sm font-medium">{name}</span>
+            <span className="text-muted-foreground block truncate text-xs">{t(`roles.${role}`)}</span>
+            <span className="text-muted-foreground block truncate text-xs">{email}</span>
+          </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
+        <DropdownMenuItem asChild className="min-h-10">
           <Link href="/settings">
             <Settings className="size-4" aria-hidden />
             {t("nav.settings")}
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
+        <DropdownMenuItem asChild className="min-h-10">
           <form action={logoutAction} className="w-full">
             <button type="submit" className="flex w-full items-center gap-2" data-testid="logout">
               <LogOut className="size-4" aria-hidden />

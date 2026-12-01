@@ -42,7 +42,7 @@ export function ReassignButton({
           aria-label={t("detail.assigned")}
           value={officerId}
           onChange={(e) => setOfficerId(e.target.value)}
-          className="border-input h-10 w-full rounded-md border bg-white px-2.5 text-sm"
+          className="select-native"
         >
           {officers.map((o) => (
             <option key={o.id} value={o.id}>

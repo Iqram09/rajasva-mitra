@@ -3,9 +3,22 @@
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { AlertTriangle, Bot, Copy, FlaskConical, Loader2, Plus, RefreshCw, ShieldAlert, Sparkles } from "lucide-react";
+import {
+  AlertTriangle,
+  Bot,
+  ChevronDown,
+  CircleSlash,
+  Copy,
+  FlaskConical,
+  Loader2,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { SeverityBadge } from "@/components/common/badges";
 import { addIncomeEntryAction, aiFeedbackAction, requestAIAction } from "@/features/applications/actions";
 import { useServerAction } from "@/hooks/use-server-action";
@@ -41,8 +54,8 @@ function List({ title, items }: { title: string; items: string[] }) {
   if (items.length === 0) return null;
   return (
     <div>
-      <h4 className="text-muted-foreground text-xs font-semibold uppercase">{title}</h4>
-      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">
+      <h4 className="text-muted-foreground text-xs font-semibold [&:lang(en)]:tracking-wide [&:lang(en)]:uppercase">{title}</h4>
+      <ul className="text-foreground mt-1.5 list-disc space-y-1 pl-5 text-sm marker:text-[#98a2b3]">
         {items.map((q, i) => (
           <li key={i}>{q}</li>
         ))}
@@ -73,34 +86,44 @@ function DocumentAnalysisView({
 
   return (
     <div className="space-y-3">
-      <p className="text-sm">{data.overview}</p>
+      <p className="text-foreground text-sm">{data.overview}</p>
       <div>
-        <h4 className="text-muted-foreground text-xs font-semibold uppercase">{t("ai.findings")}</h4>
+        <h4 className="text-muted-foreground text-xs font-semibold [&:lang(en)]:tracking-wide [&:lang(en)]:uppercase">
+          {t("ai.findings")}
+        </h4>
         {data.findings.length === 0 ? (
           <p className="text-muted-foreground text-sm">{t("ai.noFindings")}</p>
         ) : (
-          <ul className="mt-1 space-y-2" data-testid="ai-findings">
+          <ul className="mt-2 space-y-2" data-testid="ai-findings">
             {data.findings.map((f, i) => (
-              <li key={i} className="rounded-md border p-2.5 text-sm">
+              <li key={i} className="rounded-lg border bg-white p-3 text-sm" data-severity={f.severity}>
                 <div className="flex flex-wrap items-center gap-2">
                   <SeverityBadge severity={f.severity} />
-                  <span className="font-medium">{t(`ai.findingType.${f.type}`)}</span>
-                  {docTitle(f.documentRef) && (
-                    <span className="text-muted-foreground text-xs">
-                      {docTitle(f.documentRef)}
-                      {f.page && ` · ${t("ai.page", { page: f.page })}`}
-                    </span>
-                  )}
+                  <span className="text-foreground font-medium">{t(`ai.findingType.${f.type}`)}</span>
                 </div>
-                <p className="mt-1">{f.explanation}</p>
-                {f.evidence && (
-                  <p className="mt-1 text-xs">
-                    <span className="text-muted-foreground">{t("ai.evidence")}:</span> <q>{f.evidence}</q>
+                {docTitle(f.documentRef) && (
+                  <p className="text-muted-foreground mt-1 text-xs">
+                    {docTitle(f.documentRef)}
+                    {f.page && ` · ${t("ai.page", { page: f.page })}`}
                   </p>
                 )}
-                <p className="mt-1 text-xs">
-                  <span className="font-medium">{t("ai.suggested")}:</span> {f.suggestedVerification}
-                </p>
+                <p className="text-foreground mt-1.5">{f.explanation}</p>
+                <details className="group mt-2">
+                  <summary className="text-brand inline-flex min-h-8 cursor-pointer items-center gap-1 text-xs font-medium select-none">
+                    <ChevronDown className="size-3.5 transition-transform duration-150 group-open:rotate-180" aria-hidden />
+                    {t("ai.showDetails")}
+                  </summary>
+                  <div className="mt-1.5 space-y-1.5 rounded-md bg-[#f9fafb] p-2.5 text-xs">
+                    {f.evidence && (
+                      <p>
+                        <span className="text-muted-foreground">{t("ai.evidence")}:</span> <q className="text-foreground">{f.evidence}</q>
+                      </p>
+                    )}
+                    <p>
+                      <span className="text-foreground font-medium">{t("ai.suggested")}:</span> {f.suggestedVerification}
+                    </p>
+                  </div>
+                </details>
               </li>
             ))}
           </ul>
@@ -108,10 +131,12 @@ function DocumentAnalysisView({
       </div>
       {data.documents.length > 0 && (
         <details>
-          <summary className="text-muted-foreground cursor-pointer text-xs font-semibold uppercase">{t("ai.extracted")}</summary>
+          <summary className="text-foreground inline-flex min-h-8 cursor-pointer items-center text-[13px] font-medium">
+            {t("ai.extracted")}
+          </summary>
           <ul className="mt-2 space-y-2">
             {data.documents.map((d) => (
-              <li key={d.documentRef} className="bg-muted/50 rounded-md p-2.5 text-xs">
+              <li key={d.documentRef} className="rounded-lg border bg-white p-3 text-xs">
                 <p className="text-sm font-medium">
                   {docTitle(d.documentRef) ?? d.documentRef}{" "}
                   <span className="text-muted-foreground font-normal">· {t(`ai.readability.${d.readability}`)}</span>
@@ -221,8 +246,8 @@ function ComputedBlock({ c }: { c: IncomeAssessment }) {
   const t = useTranslations();
   const locale = useLocale();
   return (
-    <div className="border-navy/20 bg-navy/5 rounded-md border p-2.5 text-sm">
-      <h4 className="text-navy text-xs font-semibold uppercase">{t("ai.computedTitle")}</h4>
+    <div className="rounded-lg border bg-white p-3 text-sm">
+      <h4 className="text-foreground text-xs font-semibold">{t("ai.computedTitle")}</h4>
       <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
         <dt className="text-muted-foreground">{t("income.declared")}</dt>
         <dd className="tabular-nums">{formatINR(locale, c.declaredAnnual)}</dd>
@@ -245,12 +270,16 @@ function IncomeReviewView({ data, computed }: { data: IncomeReview; computed?: I
     <div className="space-y-3">
       {computed && <ComputedBlock c={computed} />}
       <div>
-        <h4 className="text-muted-foreground text-xs font-semibold uppercase">{t("ai.explanation")}</h4>
+        <h4 className="text-muted-foreground text-xs font-semibold [&:lang(en)]:tracking-wide [&:lang(en)]:uppercase">
+          {t("ai.explanation")}
+        </h4>
         <p className="mt-1 text-sm">{data.explanation}</p>
       </div>
       {data.observations.length > 0 && (
         <div>
-          <h4 className="text-muted-foreground text-xs font-semibold uppercase">{t("ai.observations")}</h4>
+          <h4 className="text-muted-foreground text-xs font-semibold [&:lang(en)]:tracking-wide [&:lang(en)]:uppercase">
+            {t("ai.observations")}
+          </h4>
           <ul className="mt-1 space-y-1.5">
             {data.observations.map((o, i) => (
               <li key={i} className="flex flex-wrap items-start gap-2 text-sm">
@@ -287,7 +316,9 @@ function CaseSummaryView({
       <List title={t("ai.completedChecks")} items={data.completedChecks} />
       {data.outstandingIssues.length > 0 && (
         <div>
-          <h4 className="text-muted-foreground text-xs font-semibold uppercase">{t("ai.outstanding")}</h4>
+          <h4 className="text-muted-foreground text-xs font-semibold [&:lang(en)]:tracking-wide [&:lang(en)]:uppercase">
+            {t("ai.outstanding")}
+          </h4>
           <ul className="mt-1 space-y-1.5">
             {data.outstandingIssues.map((o, i) => (
               <li key={i} className="flex items-start gap-2 text-sm">
@@ -311,14 +342,16 @@ function CaseSummaryView({
 
 function DraftView({ data }: { data: DraftRemarks }) {
   const t = useTranslations();
+  const [text, setText] = useState(data.remarks);
   return (
     <div className="space-y-2">
-      <p className="bg-muted/60 rounded-md p-2.5 text-sm whitespace-pre-line">{data.remarks}</p>
+      <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} aria-label={t("ai.draftResult")} className="text-sm" />
+      <p className="text-muted-foreground text-xs">{t("ai.editDraftHint")}</p>
       <Button
         size="sm"
         variant="outline"
         onClick={async () => {
-          await navigator.clipboard.writeText(data.remarks);
+          await navigator.clipboard.writeText(text);
           toast.success(t("ai.copied"));
         }}
       >
@@ -332,7 +365,7 @@ function FeedbackBar({ a, applicationId }: { a: AnalysisView; applicationId: str
   const t = useTranslations();
   const { pending, run } = useServerAction();
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t pt-2">
+    <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-[#dbe4ff] pt-3">
       <span className="text-muted-foreground text-xs">{t("ai.feedbackQuestion")}</span>
       {FEEDBACK.map((f) => (
         <button
@@ -342,8 +375,8 @@ function FeedbackBar({ a, applicationId }: { a: AnalysisView; applicationId: str
           aria-pressed={a.feedback === f}
           onClick={() => run(() => aiFeedbackAction({ analysisId: a.id, feedback: f, applicationId }), { success: t("ai.feedbackThanks") })}
           className={cn(
-            "min-h-8 rounded-md border px-2 text-xs",
-            a.feedback === f ? "border-navy bg-navy text-white" : "hover:bg-muted bg-white",
+            "min-h-8 rounded-full border px-2.5 text-xs font-medium transition-colors duration-150",
+            a.feedback === f ? "border-navy bg-navy text-white" : "bg-white text-[#344054] hover:border-[#98a2b3]",
           )}
         >
           {t(`ai.feedback.${f}`)}
@@ -368,15 +401,15 @@ export function AnalysisResult({
   const locale = useLocale();
   const demo = a.provider === "demo";
   return (
-    <div className="rounded-md border p-3" data-testid={`ai-result-${a.task}`} data-provider={a.provider}>
-      <div className="text-muted-foreground mb-2 flex flex-wrap items-center gap-2 text-xs">
+    <div className="rounded-xl border border-[#dbe4ff] bg-[#f8faff] p-4" data-testid={`ai-result-${a.task}`} data-provider={a.provider}>
+      <div className="text-muted-foreground mb-3 flex flex-wrap items-center gap-2 text-xs">
         {demo ? (
-          <span className="bg-warning-soft text-warning-text inline-flex items-center gap-1 rounded border border-amber-300 px-1.5 py-0.5 font-medium">
+          <span className="border-warning-border bg-warning-soft text-warning-text inline-flex items-center gap-1 rounded-full border px-2 leading-5 font-medium">
             <FlaskConical className="size-3" aria-hidden /> {t("ai.modeDemo")}
           </span>
         ) : (
-          <span className="bg-info-soft inline-flex items-center gap-1 rounded border border-blue-200 px-1.5 py-0.5 font-medium text-blue-800">
-            <Bot className="size-3" aria-hidden /> {t("ai.modeLive", { model: a.model })}
+          <span className="inline-flex items-center gap-1 rounded-full border border-[#c7d7fe] bg-white px-2 leading-5 font-medium text-[#3538cd]">
+            <Sparkles className="size-3" aria-hidden /> {t("ai.generatedTag")} · {a.model}
           </span>
         )}
         <span>
@@ -384,7 +417,10 @@ export function AnalysisResult({
         </span>
       </div>
       {a.status === "FAILED" || !a.result ? (
-        <p className="text-warning-text flex items-start gap-2 text-sm" role="status">
+        <p
+          className="border-warning-border bg-warning-soft text-warning-text flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm"
+          role="status"
+        >
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
           {t("ai.failed", { code: a.errorCode ?? "UNAVAILABLE" })}
         </p>
@@ -442,14 +478,29 @@ export function AIPanel({
   const earlier = analyses.filter((a) => !shownIds.has(a.id));
 
   return (
-    <div className="space-y-3" data-testid="ai-panel">
-      <p className="border-navy/20 bg-navy/5 text-navy flex items-start gap-2 rounded-md border px-3 py-2 text-xs" role="note">
-        <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+    <div className="space-y-4" data-testid="ai-panel">
+      <div className="flex flex-wrap items-center gap-2">
+        {mode === "live" && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c7d7fe] bg-[#f8faff] px-2.5 text-xs leading-6 font-medium text-[#3538cd]">
+            <span className="size-1.5 rounded-full bg-[#3538cd]" aria-hidden />
+            {t("ai.modeLive", { model })}
+          </span>
+        )}
+        {mode === "disabled" && (
+          <span className="text-muted-foreground inline-flex items-center gap-1.5 rounded-full border bg-[#f9fafb] px-2.5 text-xs leading-6 font-medium">
+            <CircleSlash className="size-3.5" aria-hidden />
+            {t("ai.modeDisabled")}
+          </span>
+        )}
+      </div>
+      {/* The human-decision rule stays visible at all times. */}
+      <p className="text-foreground flex items-start gap-2 rounded-lg border bg-[#f9fafb] px-3 py-2.5 text-xs" role="note">
+        <ShieldCheck className="text-success mt-0.5 size-4 shrink-0" aria-hidden />
         {t("app.aiDisclaimer")}
       </p>
       {mode === "demo" && (
         <p
-          className="bg-warning-soft text-warning-text flex items-start gap-2 rounded-md border border-amber-300 px-3 py-2 text-xs"
+          className="border-warning-border bg-warning-soft text-warning-text flex items-start gap-2 rounded-lg border px-3 py-2.5 text-xs"
           data-testid="ai-demo-notice"
         >
           <FlaskConical className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -458,23 +509,25 @@ export function AIPanel({
           </span>
         </p>
       )}
-      {mode === "live" && <p className="text-muted-foreground text-xs">{t("ai.modeLive", { model })}</p>}
-      {mode === "disabled" && <p className="text-muted-foreground text-sm">{t("ai.modeDisabled")}</p>}
       {!canRequest && mode !== "disabled" && (
-        <p className="bg-muted text-muted-foreground rounded-md px-3 py-2 text-xs">{t("ai.readOnly")}</p>
+        <p className="text-muted-foreground rounded-lg border bg-[#f9fafb] px-3 py-2.5 text-xs">{t("ai.readOnly")}</p>
       )}
 
       {tasks.map((task) => {
         const last = latest(task);
         const busy = pending && runningTask === task;
         return (
-          <section key={task} className="space-y-2" aria-labelledby={`ai-${task}`}>
+          <section
+            key={task}
+            className="space-y-3 border-t pt-4 first-of-type:border-t-0 first-of-type:pt-0"
+            aria-labelledby={`ai-${task}`}
+          >
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h3 id={`ai-${task}`} className="flex items-center gap-1.5 text-sm font-semibold">
-                  <Sparkles className="text-brand size-4" aria-hidden /> {t(`ai.task.${task}`)}
+              <div className="min-w-0 flex-1">
+                <h3 id={`ai-${task}`} className="text-foreground flex items-center gap-1.5 text-sm font-semibold">
+                  <Sparkles className="size-4 text-[#3538cd]" aria-hidden /> {t(`ai.task.${task}`)}
                 </h3>
-                <p className="text-muted-foreground text-xs">{t(`ai.taskHelp.${task}`)}</p>
+                <p className="text-muted-foreground mt-0.5 text-xs">{t(`ai.taskHelp.${task}`)}</p>
               </div>
               {canRequest && mode !== "disabled" && (
                 <Button
@@ -500,9 +553,10 @@ export function AIPanel({
               )}
             </div>
             {busy && (
-              <div className="space-y-2" aria-live="polite" aria-busy="true">
-                <div className="bg-muted h-3 w-3/4 animate-pulse rounded" />
-                <div className="bg-muted h-3 w-1/2 animate-pulse rounded" />
+              <div className="space-y-2 rounded-xl border border-[#dbe4ff] bg-[#f8faff] p-4" aria-live="polite">
+                <div className="h-3 w-3/4 animate-pulse rounded bg-[#e0e7ff]" />
+                <div className="h-3 w-full animate-pulse rounded bg-[#e0e7ff]" />
+                <div className="h-3 w-1/2 animate-pulse rounded bg-[#e0e7ff]" />
                 <span className="sr-only">{t("ai.running")}</span>
               </div>
             )}
@@ -512,15 +566,20 @@ export function AIPanel({
             {last ? (
               <AnalysisResult a={last} applicationId={applicationId} canWork={canWork} incomeYear={incomeYear} />
             ) : (
-              !busy && <p className="text-muted-foreground text-xs">{t("ai.noResultYet")}</p>
+              !busy && (
+                <p className="text-muted-foreground rounded-lg border border-dashed px-3 py-2.5 text-xs">
+                  <Bot className="mr-1 inline size-3.5 align-[-2px]" aria-hidden />
+                  {t("ai.noResultYet")}
+                </p>
+              )
             )}
           </section>
         );
       })}
 
       {earlier.length > 0 && (
-        <details className="rounded-md border px-3 py-2">
-          <summary className="min-h-9 cursor-pointer py-1 text-sm font-medium">
+        <details className="rounded-lg border px-4 py-2">
+          <summary className="text-foreground min-h-9 cursor-pointer py-1.5 text-sm font-medium">
             {t("ai.history")} ({earlier.length})
           </summary>
           <ul className="mt-2 space-y-2">

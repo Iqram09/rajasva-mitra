@@ -1,33 +1,28 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import {
-  AlarmClock,
-  AlertOctagon,
-  CalendarClock,
-  CheckCircle2,
-  ClipboardList,
-  FileStack,
-  Hourglass,
-  Inbox,
-  RotateCcw,
-  Siren,
-  Timer,
-  XCircle,
-} from "lucide-react";
-import { cn } from "cn";
+import { AlertOctagon, CheckCircle2, ClipboardList, FilePlus2, FileStack, Hourglass, RotateCcw, Siren, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { EmptyState, PageHeader, Panel } from "@/components/common/page";
-import { AppLinkRow } from "@/components/applications/app-link-row";
-import { describeEvent } from "@/components/workflow/event-text";
+import {
+  ActivityFeed,
+  ATTENTION_ICONS,
+  AttentionPanel,
+  KpiCard,
+  Pipeline,
+  ProcessingOverview,
+  WorkQueue,
+} from "@/components/dashboard/dashboard-sections";
 import { Link } from "@/i18n/navigation";
 import { requireUser } from "@/lib/auth/guards";
-import { formatDateTime, formatNumber } from "@/lib/format";
+import { hasPermission } from "@/lib/auth/permissions";
+import { formatLongDate, formatNumber } from "@/lib/format";
 import { getDashboard } from "@/services/applications";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/dashboard">): Promise<Metadata> {
   const { locale } = await params;
   return { title: (await getTranslations({ locale, namespace: "dashboard" }))("title") };
 }
+
+const ACTIVE = "RECEIVED,DOCUMENT_VERIFICATION,SECONDARY_REVIEW,FINAL_REVIEW";
 
 export default async function DashboardPage({ params }: PageProps<"/[locale]/dashboard">) {
   const { locale } = await params;
@@ -36,175 +31,178 @@ export default async function DashboardPage({ params }: PageProps<"/[locale]/das
   const t = await getTranslations();
   const data = await getDashboard(user);
   const name = locale !== "en" && user.nameLocal ? user.nameLocal : user.name;
+  const isAdmin = user.role === "ADMIN";
+  const canCreate = hasPermission(user.role, "application:create");
+  const { counts } = data;
 
-  const stats = [
-    { key: "total", value: data.counts.total, Icon: FileStack, tone: "text-navy", href: "/applications" },
+  // "Needs attention": each application appears once, under its most pressing reason.
+  const seen = new Set<string>();
+  const take = <T extends { id: string }>(rows: T[], n = 4) =>
+    rows.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true))).slice(0, n);
+  const reasonOf = (p: (typeof data.attention)[number]["priority"]) => {
+    const r = p.reasons[0];
+    return r ? t(`priority.reason.${r.code}`, r as never) : "";
+  };
+  const groups = [
     {
-      key: "pending",
-      value: data.counts.pending,
-      Icon: Hourglass,
-      tone: "text-blue-700",
-      href: "/applications?status=RECEIVED,DOCUMENT_VERIFICATION,SECONDARY_REVIEW,FINAL_REVIEW",
+      key: "priority",
+      items: take(data.attention).map((a) => ({
+        ...a,
+        reason: reasonOf(a.priority),
+        tone: a.priority.level === "OVERDUE" ? ("danger" as const) : ("warning" as const),
+        Icon: ATTENTION_ICONS.priority,
+      })),
     },
-    { key: "urgent", value: data.counts.urgent, Icon: Siren, tone: "text-warning-text", href: "/applications?priority=URGENT" },
-    { key: "overdue", value: data.counts.overdue, Icon: AlertOctagon, tone: "text-danger", href: "/applications?priority=OVERDUE" },
-    { key: "approved", value: data.counts.approved, Icon: CheckCircle2, tone: "text-success", href: "/applications?status=APPROVED" },
-    { key: "rejected", value: data.counts.rejected, Icon: XCircle, tone: "text-danger", href: "/applications?status=REJECTED" },
-    { key: "returned", value: data.counts.returned, Icon: RotateCcw, tone: "text-warning-text", href: "/applications?status=RETURNED" },
+    {
+      key: "findings",
+      items: take(data.findings).map((a) => ({
+        ...a,
+        reason: t("dashboard.findingsReason", { count: a.openChecks }),
+        tone: "warning" as const,
+        Icon: ATTENTION_ICONS.findings,
+      })),
+    },
+    {
+      key: "upcoming",
+      items: take(data.upcoming, 3).map((a) => ({
+        ...a,
+        reason: reasonOf(a.priority),
+        tone: "brand" as const,
+        Icon: ATTENTION_ICONS.upcoming,
+      })),
+    },
+    {
+      key: "corrections",
+      items: take(data.awaitingCorrection, 3).map((a) => ({
+        ...a,
+        reason: a.returnedFromStatus ? t("dashboard.returnedFrom", { stage: t(`status.${a.returnedFromStatus}`) }) : t("status.RETURNED"),
+        tone: "neutral" as const,
+        Icon: ATTENTION_ICONS.corrections,
+      })),
+    },
+  ];
+
+  const secondary = [
+    { key: "total", value: counts.total, href: "/applications", Icon: FileStack },
+    { key: "returned", value: counts.returned, href: "/applications?status=RETURNED", Icon: RotateCcw },
+    { key: "rejected", value: counts.rejected, href: "/applications?status=REJECTED", Icon: XCircle },
   ] as const;
 
   return (
-    <>
-      <PageHeader
-        title={t("dashboard.greeting", { name })}
-        subtitle={`${t(`roles.${user.role}`)} · ${t("dashboard.subtitle")}`}
-        actions={
-          user.role !== "ADMIN" && (
-            <Button asChild variant="outline" size="lg">
+    <div className="space-y-6">
+      {/* A — Welcome */}
+      <section className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-muted-foreground text-sm">{formatLongDate(locale, new Date())}</p>
+          <h1 className="text-foreground mt-1 text-[26px] leading-tight font-semibold sm:text-[30px] [&:lang(en)]:tracking-tight">
+            {t("dashboard.greeting", { name })}
+          </h1>
+          <p className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span className="border-info-border bg-info-soft rounded-full border px-2 text-xs leading-5 font-medium text-[#1d4ed8]">
+              {t(`roles.${user.role}`)}
+            </span>
+            {!isAdmin && (
+              <span>
+                {t("dashboard.summary", { queue: data.queueTotal })} {t("dashboard.summaryAttention", { count: data.attention.length })}
+              </span>
+            )}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {!isAdmin && (
+            <Button asChild size="lg">
               <Link href="/tasks">
                 <ClipboardList aria-hidden />
                 {t("dashboard.openTasks")}
               </Link>
             </Button>
-          )
-        }
-      />
-
-      <section aria-label={t("dashboard.title")}>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7" data-testid="dashboard-stats">
-          {stats.map(({ key, value, Icon, tone, href }) => (
-            <li key={key}>
-              <Link
-                href={href}
-                className="bg-card hover:border-brand focus-visible:border-brand flex h-full flex-col justify-between rounded-lg border p-3"
-              >
-                <span className="text-muted-foreground flex items-start justify-between gap-2 text-xs leading-snug">
-                  {t(`dashboard.stats.${key}`)}
-                  <Icon className={cn("size-4 shrink-0", tone)} aria-hidden />
-                </span>
-                <span className={cn("mt-2 text-2xl font-semibold tabular-nums", tone)} data-testid={`stat-${key}`}>
-                  {formatNumber(locale, value)}
-                </span>
+          )}
+          {/* The header carries this button from 640px up; on phones it lives here. */}
+          {canCreate && (
+            <Button asChild size="lg" variant="outline" className="sm:hidden">
+              <Link href="/applications/new">
+                <FilePlus2 aria-hidden />
+                {t("nav.newApplication")}
               </Link>
-            </li>
-          ))}
-        </ul>
-        <p className="text-muted-foreground mt-2 text-xs">{t("dashboard.statsScope")}</p>
+            </Button>
+          )}
+        </div>
       </section>
 
-      <div className="mt-5 grid gap-4 lg:grid-cols-3">
-        <Panel
-          title={t("dashboard.myQueue")}
-          icon={Inbox}
-          className="lg:col-span-2"
-          actions={
-            data.queueTotal > 0 && (
-              <Link href="/tasks" className="text-brand text-sm font-medium hover:underline">
-                {t("common.viewAll")}
-              </Link>
-            )
-          }
-          bodyClassName="p-2"
-        >
-          {data.queueTotal > 0 && (
-            <p className="text-muted-foreground px-2 pb-1 text-xs">{t("dashboard.queueCount", { count: data.queueTotal })}</p>
-          )}
-          {data.queue.length === 0 ? (
-            <EmptyState icon={Inbox} text={t("dashboard.myQueueEmpty")} />
-          ) : (
-            <ul className="divide-y" data-testid="my-queue">
-              {data.queue.map((a) => (
-                <AppLinkRow key={a.id} app={a} />
-              ))}
-            </ul>
-          )}
-        </Panel>
+      {/* B — Primary KPIs, then secondary counts */}
+      <section aria-label={t("dashboard.title")} className="space-y-3">
+        <ul className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4" data-testid="dashboard-stats">
+          <KpiCard
+            href={`/applications?status=${ACTIVE}`}
+            label={t("dashboard.stats.pending")}
+            value={counts.pending}
+            hint={t("dashboard.kpiHint.pending")}
+            icon={Hourglass}
+            tone="brand"
+            testId="stat-pending"
+          />
+          <KpiCard
+            href="/applications?priority=URGENT"
+            label={t("dashboard.stats.urgent")}
+            value={counts.urgent}
+            hint={t("dashboard.kpiHint.urgent")}
+            icon={Siren}
+            tone="warning"
+            emphasis={counts.urgent > 0}
+            testId="stat-urgent"
+          />
+          <KpiCard
+            href="/applications?priority=OVERDUE"
+            label={t("dashboard.stats.overdue")}
+            value={counts.overdue}
+            hint={t("dashboard.kpiHint.overdue")}
+            icon={AlertOctagon}
+            tone="danger"
+            emphasis={counts.overdue > 0}
+            testId="stat-overdue"
+          />
+          <KpiCard
+            href="/applications?status=APPROVED"
+            label={t("dashboard.stats.approved")}
+            value={counts.approved}
+            hint={t("dashboard.kpiHint.approved")}
+            icon={CheckCircle2}
+            tone="success"
+            testId="stat-approved"
+          />
+        </ul>
+        <div className="flex flex-wrap items-center gap-2">
+          {secondary.map((s) => (
+            <Link
+              key={s.key}
+              href={s.href}
+              className="text-foreground inline-flex min-h-9 items-center gap-2 rounded-lg border bg-white px-3 text-sm shadow-xs transition-colors hover:border-[#98a2b3]"
+            >
+              <s.Icon className="text-muted-foreground size-4" aria-hidden />
+              <span className="text-muted-foreground">{t(`dashboard.stats.${s.key}`)}</span>
+              <span className="font-semibold tabular-nums" data-testid={`stat-${s.key}`}>
+                {formatNumber(locale, s.value)}
+              </span>
+            </Link>
+          ))}
+          <p className="text-muted-foreground text-xs sm:ml-auto">{t("dashboard.statsScope")}</p>
+        </div>
+      </section>
 
-        <Panel title={t("dashboard.attention")} icon={AlarmClock} bodyClassName="p-2">
-          {data.attention.length === 0 ? (
-            <EmptyState icon={CheckCircle2} text={t("dashboard.attentionEmpty")} />
-          ) : (
-            <ul className="divide-y">
-              {data.attention.map((a) => (
-                <AppLinkRow key={a.id} app={a} />
-              ))}
-            </ul>
-          )}
-          <details className="bg-muted/40 text-muted-foreground mx-2 mt-2 rounded-md border px-3 py-2 text-xs">
-            <summary className="text-foreground cursor-pointer font-medium">{t("priority.rulesTitle")}</summary>
-            <p className="mt-1">{t("priority.rules")}</p>
-          </details>
-        </Panel>
+      {/* C — Workflow pipeline */}
+      <Pipeline byStatus={data.byStatus} />
 
-        <Panel title={t("dashboard.upcoming")} icon={CalendarClock} bodyClassName="p-2">
-          {data.upcoming.length === 0 ? (
-            <EmptyState text={t("dashboard.upcomingEmpty")} />
-          ) : (
-            <ul className="divide-y">
-              {data.upcoming.map((a) => (
-                <AppLinkRow key={a.id} app={a} />
-              ))}
-            </ul>
-          )}
-        </Panel>
-
-        <Panel title={t("dashboard.awaiting")} icon={RotateCcw} bodyClassName="p-2">
-          {data.awaitingCorrection.length === 0 ? (
-            <EmptyState text={t("dashboard.awaitingEmpty")} />
-          ) : (
-            <ul className="divide-y">
-              {data.awaitingCorrection.map((a) => (
-                <AppLinkRow
-                  key={a.id}
-                  app={a}
-                  extra={
-                    a.returnedFromStatus ? <> · {t("dashboard.returnedFrom", { stage: t(`status.${a.returnedFromStatus}`) })}</> : null
-                  }
-                />
-              ))}
-            </ul>
-          )}
-        </Panel>
-
-        <Panel title={t("dashboard.processing")} icon={Timer}>
-          {data.last30.completed === 0 ? (
-            <EmptyState text={t("dashboard.noCompleted")} />
-          ) : (
-            <div className="space-y-1 text-sm">
-              <p className="text-navy text-2xl font-semibold tabular-nums">{formatNumber(locale, data.last30.completed)}</p>
-              <p className="text-muted-foreground">{t("dashboard.completedLast30", { count: data.last30.completed })}</p>
-              {data.last30.avgDays !== null && <p>{t("dashboard.avgDays", { days: formatNumber(locale, data.last30.avgDays, 1) })}</p>}
-            </div>
-          )}
-        </Panel>
-
-        <Panel title={t("dashboard.recent")} icon={ClipboardList} className="lg:col-span-3" bodyClassName="p-0">
-          {data.recent.length === 0 ? (
-            <EmptyState text={t("dashboard.recentEmpty")} />
-          ) : (
-            <ul className="divide-y">
-              {data.recent.map((e) => (
-                <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2.5 text-sm">
-                  <span className="text-muted-foreground w-40 shrink-0 text-xs tabular-nums">{formatDateTime(locale, e.createdAt)}</span>
-                  <Link href={`/applications/${e.application.id}`} className="text-brand font-mono text-xs hover:underline">
-                    {e.application.referenceNumber}
-                  </Link>
-                  <span className="min-w-0 flex-1">
-                    {describeEvent(t, e)}
-                    {e.toStatus && e.fromStatus !== e.toStatus && (
-                      <span className="text-muted-foreground"> → {t(`status.${e.toStatus}`)}</span>
-                    )}
-                  </span>
-                  <span className="text-muted-foreground text-xs">
-                    {e.actor?.name ?? t("common.system")}
-                    {e.actorRole && ` · ${t(`roles.${e.actorRole}`)}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
+      {/* D + E — Work queue and what needs attention */}
+      <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
+        <WorkQueue items={data.queue} total={data.queueTotal} isAdmin={isAdmin} />
+        <AttentionPanel groups={groups} />
       </div>
-    </>
+
+      {/* F + G — Recent activity and processing overview */}
+      <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
+        <ActivityFeed events={data.recent.slice(0, 6)} />
+        <ProcessingOverview counts={counts} last30={data.last30} />
+      </div>
+    </div>
   );
 }

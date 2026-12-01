@@ -40,7 +40,6 @@ export function NewApplicationForm({ defaultIncomeYear }: { defaultIncomeYear: s
       <Input
         id={name}
         type={type}
-        className="h-10"
         aria-invalid={!!errors[name]}
         aria-describedby={errors[name] ? `${name}-error` : undefined}
         {...form.register(name)}
@@ -53,7 +52,7 @@ export function NewApplicationForm({ defaultIncomeYear }: { defaultIncomeYear: s
   return (
     <form
       noValidate
-      className="bg-card grid gap-4 rounded-lg border p-4 sm:grid-cols-2"
+      className="card grid gap-x-5 gap-y-4 p-5 sm:grid-cols-2 sm:p-6"
       onSubmit={form.handleSubmit((values) =>
         run(() => createApplicationAction(values), {
           success: t("newApplication.created"),
@@ -64,10 +63,14 @@ export function NewApplicationForm({ defaultIncomeYear }: { defaultIncomeYear: s
         }),
       )}
     >
+      <h2 className="text-foreground border-b pb-2 text-base font-semibold sm:col-span-2">{t("detail.applicant")}</h2>
       {field("applicantName", "text", { autoComplete: "off" })}
       {field("applicantNameLocal", "text", { lang: "hi" })}
       {field("guardianName")}
       {field("occupation")}
+      {field("mobile", "tel", { inputMode: "numeric", maxLength: 10 })}
+      {field("householdSize", "number", { min: 1, max: 30 })}
+      <h2 className="text-foreground mt-2 border-b pb-2 text-base font-semibold sm:col-span-2">{t("detail.address")}</h2>
       <div className="space-y-1 sm:col-span-2">
         <Label htmlFor="address">{t("newApplication.address")}</Label>
         <Textarea id="address" rows={2} aria-invalid={!!errors.address} {...form.register("address")} />
@@ -75,13 +78,7 @@ export function NewApplicationForm({ defaultIncomeYear }: { defaultIncomeYear: s
       </div>
       <div className="space-y-1">
         <Label htmlFor="locality">{t("newApplication.locality")}</Label>
-        <select
-          id="locality"
-          className="border-input h-10 w-full rounded-md border bg-white px-2.5 text-sm"
-          aria-invalid={!!errors.locality}
-          {...form.register("locality")}
-          defaultValue=""
-        >
+        <select id="locality" className="select-native" aria-invalid={!!errors.locality} {...form.register("locality")} defaultValue="">
           <option value="" disabled>
             {t("newApplication.selectLocality")}
           </option>
@@ -94,17 +91,16 @@ export function NewApplicationForm({ defaultIncomeYear }: { defaultIncomeYear: s
         {err("locality")}
       </div>
       {field("pincode", "text", { inputMode: "numeric", maxLength: 6 })}
-      {field("mobile", "tel", { inputMode: "numeric", maxLength: 10 })}
-      {field("householdSize", "number", { min: 1, max: 30 })}
+      <h2 className="text-foreground mt-2 border-b pb-2 text-base font-semibold sm:col-span-2">{t("app.service")}</h2>
       <div className="space-y-1 sm:col-span-2">
         <Label htmlFor="purpose">{t("newApplication.purpose")}</Label>
-        <Input id="purpose" className="h-10" aria-invalid={!!errors.purpose} {...form.register("purpose")} />
+        <Input id="purpose" aria-invalid={!!errors.purpose} {...form.register("purpose")} />
         {err("purpose")}
       </div>
       {field("incomeYear")}
       {field("declaredAnnualIncome", "number", { min: 0, inputMode: "numeric" })}
       {field("feeReceiptNumber")}
-      <div className="flex items-end sm:col-span-2">
+      <div className="flex items-end border-t pt-4 sm:col-span-2">
         <Button type="submit" size="lg" className="h-11" disabled={pending} data-testid="create-application">
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Save aria-hidden />}
           {t("newApplication.submit")}

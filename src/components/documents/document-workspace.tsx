@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Download, Eye, FileText, ImageIcon, Loader2, Upload, ExternalLink, History } from "lucide-react";
+import { Download, Eye, FileText, ImageIcon, Info, Loader2, Upload, ExternalLink, History } from "lucide-react";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -34,7 +35,7 @@ export interface DocView {
 
 const CATEGORIES: DocumentCategory[] = ["IDENTITY_PROOF", "ADDRESS_PROOF", "INCOME_PROOF", "SELF_DECLARATION", "AGE_PROOF", "OTHER"];
 const STATUSES: DocumentStatus[] = ["VERIFIED", "NEEDS_CLARIFICATION", "INVALID", "PENDING"];
-const selectCls = "h-10 w-full rounded-md border border-input bg-white px-2.5 text-sm";
+const selectCls = "select-native";
 
 function fileUrl(id: string, download = false) {
   return `/api/documents/${id}${download ? "?download=1" : ""}`;
@@ -106,7 +107,7 @@ function UploadForm({ applicationId, replace, onDone }: { applicationId: string;
         )}
       </div>
       <div className="sm:col-span-2">
-        <Button type="submit" size="lg" disabled={pending} data-testid="upload-submit">
+        <Button type="submit" disabled={pending} data-testid="upload-submit">
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Upload aria-hidden />}
           {pending ? t("documents.uploading") : replace ? t("documents.replace") : t("documents.upload")}
         </Button>
@@ -122,38 +123,41 @@ function StatusForm({ doc }: { doc: DocView }) {
   const [remarks, setRemarks] = useState(doc.officerRemarks ?? "");
   const needsRemarks = status !== "VERIFIED" && status !== "PENDING" && !remarks.trim();
   return (
-    <div className="bg-muted/50 mt-2 grid gap-2 rounded-md p-2 sm:grid-cols-[180px_1fr_auto] sm:items-start">
-      <select
-        aria-label={t("documents.status")}
-        value={status}
-        onChange={(e) => setStatus(e.target.value as DocumentStatus)}
-        className={selectCls}
-        data-testid={`docstatus-${doc.id}`}
-      >
-        {STATUSES.map((s) => (
-          <option key={s} value={s}>
-            {t(`docStatus.${s}`)}
-          </option>
-        ))}
-      </select>
-      <Textarea
-        rows={1}
-        value={remarks}
-        onChange={(e) => setRemarks(e.target.value)}
-        placeholder={t("documents.remarks")}
-        aria-label={t("documents.remarks")}
-        className="min-h-10 text-sm"
-      />
-      <Button
-        size="lg"
-        variant="outline"
-        disabled={pending || needsRemarks || (status === doc.verificationStatus && remarks === (doc.officerRemarks ?? ""))}
-        onClick={() => run(() => setDocumentStatusAction({ documentId: doc.id, status, remarks: remarks.trim() || undefined }))}
-      >
-        {pending && <Loader2 className="animate-spin" aria-hidden />}
-        {t("documents.setStatus")}
-      </Button>
-      {needsRemarks && <p className="text-muted-foreground text-xs sm:col-span-3">{t("documents.remarksRequired")}</p>}
+    <div className="mt-3 rounded-lg border bg-[#f9fafb] p-3">
+      <p className="text-muted-foreground mb-2 text-xs font-medium">{t("documents.verifyTitle")}</p>
+      <div className="grid gap-2 sm:grid-cols-[190px_1fr_auto] sm:items-start">
+        <select
+          aria-label={t("documents.status")}
+          value={status}
+          onChange={(e) => setStatus(e.target.value as DocumentStatus)}
+          className={selectCls}
+          data-testid={`docstatus-${doc.id}`}
+        >
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {t(`docStatus.${s}`)}
+            </option>
+          ))}
+        </select>
+        <Textarea
+          rows={1}
+          value={remarks}
+          onChange={(e) => setRemarks(e.target.value)}
+          placeholder={t("documents.remarks")}
+          aria-label={t("documents.remarks")}
+          className="min-h-10 text-sm"
+        />
+        <Button
+          variant="outline"
+          className="h-10"
+          disabled={pending || needsRemarks || (status === doc.verificationStatus && remarks === (doc.officerRemarks ?? ""))}
+          onClick={() => run(() => setDocumentStatusAction({ documentId: doc.id, status, remarks: remarks.trim() || undefined }))}
+        >
+          {pending && <Loader2 className="animate-spin" aria-hidden />}
+          {t("documents.setStatus")}
+        </Button>
+        {needsRemarks && <p className="text-muted-foreground text-xs sm:col-span-3">{t("documents.remarksRequired")}</p>}
+      </div>
     </div>
   );
 }
@@ -178,52 +182,78 @@ export function DocumentWorkspace({
 
   return (
     <div className="space-y-4">
-      <p className="text-muted-foreground text-xs">{t("documents.watermark")}</p>
+      <p className="text-muted-foreground flex items-start gap-1.5 text-xs">
+        <Info className="mt-px size-3.5 shrink-0" aria-hidden />
+        {t("documents.watermark")}
+      </p>
       {current.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("documents.empty")}</p>
+        <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-6 text-center text-sm">{t("documents.empty")}</p>
       ) : (
-        <ul className="divide-y rounded-md border" data-testid="documents">
+        <ul className="space-y-3" data-testid="documents">
           {current.map((d) => {
-            const Icon = d.mimeType === "application/pdf" ? FileText : ImageIcon;
+            const isPdf = d.mimeType === "application/pdf";
+            const Icon = isPdf ? FileText : ImageIcon;
             return (
-              <li key={d.id} className="p-3" data-testid="document-item">
-                <div className="flex flex-wrap items-start gap-3">
-                  <Icon className="text-navy mt-0.5 size-5 shrink-0" aria-hidden />
+              <li
+                key={d.id}
+                className="rounded-xl border bg-white p-4 transition-shadow duration-150 hover:shadow-(--shadow-card)"
+                data-testid="document-item"
+              >
+                <div className="flex items-start gap-3.5">
+                  {/* File tile: type at a glance (PDF or image). */}
+                  <span
+                    className={cn(
+                      "flex h-12 w-10 shrink-0 flex-col items-center justify-center gap-0.5 rounded-md border text-[9px] font-bold",
+                      isPdf ? "border-danger-border bg-danger-soft text-danger" : "border-info-border bg-info-soft text-[#1d4ed8]",
+                    )}
+                    aria-hidden
+                  >
+                    <Icon className="size-4" />
+                    {isPdf ? "PDF" : "IMG"}
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium break-words">{d.title}</p>
-                    <p className="text-muted-foreground text-xs">
-                      {t(`docCategory.${d.category}`)} · {t("documents.version", { version: d.version })} · {(d.fileSize / 1024).toFixed(0)}{" "}
-                      KB
+                    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+                      <p className="text-foreground min-w-0 font-medium break-words">{d.title}</p>
+                      <DocumentStatusBadge status={d.verificationStatus} />
+                    </div>
+                    <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-1.5 text-xs">
+                      <span className="text-foreground rounded border bg-[#f9fafb] px-1.5 leading-5">{t(`docCategory.${d.category}`)}</span>
+                      <span>{t("documents.version", { version: d.version })}</span>
+                      <span aria-hidden>·</span>
+                      <span className="tabular-nums">{(d.fileSize / 1024).toFixed(0)} KB</span>
                     </p>
-                    <p className="text-muted-foreground text-xs">
+                    <p className="text-muted-foreground mt-0.5 text-xs">
                       {t("documents.uploaded", { date: formatDateTime(locale, d.uploadedAt), name: d.uploadedBy.name })}
                     </p>
                     {d.officerRemarks && (
-                      <p className="mt-1 text-sm">
-                        {t("documents.remarks")}: {d.officerRemarks}
+                      <p className="text-foreground mt-2 rounded-lg border-l-2 border-[#d0d5dd] bg-[#f9fafb] px-3 py-1.5 text-sm">
+                        <span className="text-muted-foreground">{t("documents.remarks")}:</span> {d.officerRemarks}
                       </p>
                     )}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button variant="outline" onClick={() => setPreview(d)} data-testid="preview-doc">
+                        <Eye aria-hidden /> {t("common.preview")}
+                      </Button>
+                      <Button variant="ghost" asChild>
+                        <a href={fileUrl(d.id, true)}>
+                          <Download aria-hidden /> {t("common.download")}
+                        </a>
+                      </Button>
+                      {canUpload && (
+                        <Button
+                          variant="ghost"
+                          onClick={() => setReplacing(replacing === d.id ? null : d.id)}
+                          aria-expanded={replacing === d.id}
+                        >
+                          <Upload aria-hidden /> {t("documents.replace")}
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                  <DocumentStatusBadge status={d.verificationStatus} />
-                </div>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Button size="lg" variant="outline" onClick={() => setPreview(d)} data-testid="preview-doc">
-                    <Eye aria-hidden /> {t("common.preview")}
-                  </Button>
-                  <Button size="lg" variant="ghost" asChild>
-                    <a href={fileUrl(d.id, true)}>
-                      <Download aria-hidden /> {t("common.download")}
-                    </a>
-                  </Button>
-                  {canUpload && (
-                    <Button size="lg" variant="ghost" onClick={() => setReplacing(replacing === d.id ? null : d.id)}>
-                      <Upload aria-hidden /> {t("documents.replace")}
-                    </Button>
-                  )}
                 </div>
                 {canWork && <StatusForm doc={d} />}
                 {replacing === d.id && (
-                  <div className="mt-3 rounded-md border p-3">
+                  <div className="mt-3 rounded-lg border bg-[#f9fafb] p-3">
                     <UploadForm applicationId={applicationId} replace={d} onDone={() => setReplacing(null)} />
                   </div>
                 )}
@@ -234,8 +264,8 @@ export function DocumentWorkspace({
       )}
 
       {previous.length > 0 && (
-        <details className="rounded-md border px-3 py-2">
-          <summary className="flex min-h-9 cursor-pointer items-center gap-2 text-sm font-medium">
+        <details className="rounded-lg border px-4 py-2">
+          <summary className="text-foreground flex min-h-9 cursor-pointer items-center gap-2 text-sm font-medium">
             <History className="size-4" aria-hidden /> {t("documents.previousVersions")} ({previous.length})
           </summary>
           <ul className="mt-2 space-y-1 text-sm">
@@ -255,8 +285,8 @@ export function DocumentWorkspace({
       )}
 
       {canUpload && (
-        <details className="rounded-md border px-3 py-2">
-          <summary className="text-navy flex min-h-9 cursor-pointer items-center gap-2 text-sm font-medium">
+        <details className="rounded-lg border border-dashed px-4 py-2">
+          <summary className="text-foreground flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium">
             <Upload className="size-4" aria-hidden /> {t("documents.upload")}
           </summary>
           <div className="mt-3">
@@ -271,7 +301,14 @@ export function DocumentWorkspace({
             <>
               <DialogHeader>
                 <DialogTitle className="pr-8">{t("documents.previewTitle", { title: preview.title })}</DialogTitle>
-                <DialogDescription className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-foreground rounded border bg-[#f9fafb] px-1.5 leading-5">
+                    {t(`docCategory.${preview.category}`)}
+                  </span>
+                  <span className="text-muted-foreground">{t("documents.version", { version: preview.version })}</span>
+                  <DocumentStatusBadge status={preview.verificationStatus} />
+                </div>
+                <DialogDescription className="flex flex-wrap gap-4">
                   <a
                     className="text-brand inline-flex items-center gap-1 hover:underline"
                     href={fileUrl(preview.id)}
@@ -285,7 +322,7 @@ export function DocumentWorkspace({
                   </a>
                 </DialogDescription>
               </DialogHeader>
-              <div className="bg-muted min-h-0 flex-1 overflow-auto rounded-md border">
+              <div className="min-h-0 flex-1 overflow-auto rounded-lg border bg-[#f2f4f7]">
                 {preview.mimeType === "application/pdf" ? (
                   <iframe src={fileUrl(preview.id)} title={preview.title} className="h-full w-full" />
                 ) : (

@@ -3,17 +3,26 @@
 @import "shadcn/tailwind.css";
 
 /*
- * Rajasva Mitra design tokens.
- * Brand palette: navy #17365D, blue #2563EB, background #F8FAFC, surface #FFFFFF,
- * text #0F172A / #64748B, success #15803D, warning #D97706, danger #DC2626, border #E2E8F0.
- * Warning *text* uses #B45309 so it meets WCAG AA contrast on white.
+ * Rajasva Mitra design system.
+ *
+ * Palette: navy #142D4E (primary), blue #2563EB (accent), app background #F6F8FB,
+ * cards #FFFFFF, text #101828 / #667085 / #98A2B3, border #E4E7EC,
+ * success #15803D, warning #D97706, danger #DC2626.
+ *
+ * Contrast notes (WCAG AA on white): #667085 is 4.8:1 and is the smallest text colour
+ * used for information. #98A2B3 (2.6:1) is reserved for icons, placeholders and
+ * decoration — never for text a reader needs. Warning text uses #B54708 (5.0:1)
+ * because amber #D97706 is only 3.2:1.
+ *
+ * Status colours mean state (approved, at risk, overdue…) and are always paired with
+ * an icon and a text label. They are never used as decorative or series colours.
  */
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: var(--font-geist), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-heading: var(--font-sans);
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -23,6 +32,7 @@
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
@@ -31,60 +41,78 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-sidebar: var(--sidebar);
   --color-navy: var(--navy);
   --color-navy-foreground: var(--navy-foreground);
   --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
+  --color-success-border: var(--success-border);
   --color-warning: var(--warning);
   --color-warning-text: var(--warning-text);
   --color-warning-soft: var(--warning-soft);
+  --color-warning-border: var(--warning-border);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-danger-border: var(--danger-border);
   --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
+  /* 8px controls (buttons, inputs), 12px cards. */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --shadow-card: 0 1px 2px 0 rgb(16 24 40 / 0.04), 0 1px 3px 0 rgb(16 24 40 / 0.04);
+  --shadow-raised: 0 4px 8px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.04);
 }
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #f6f8fb;
+  --foreground: #101828;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #101828;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #17365d;
+  --popover-foreground: #101828;
+  --primary: #142d4e;
   --primary-foreground: #ffffff;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
+  --secondary: #f2f4f7;
+  --secondary-foreground: #101828;
+  --muted: #f2f4f7;
+  --muted-foreground: #667085;
+  --subtle: #98a2b3;
   --accent: #eff6ff;
-  --accent-foreground: #17365d;
+  --accent-foreground: #1d4ed8;
   --destructive: #dc2626;
-  --border: #e2e8f0;
-  --input: #cbd5e1;
+  --border: #e4e7ec;
+  --input: #d0d5dd;
   --ring: #2563eb;
-  --navy: #17365d;
+  --sidebar: #ffffff;
+  --navy: #142d4e;
   --navy-foreground: #ffffff;
   --brand: #2563eb;
+  --brand-soft: #eff6ff;
   --success: #15803d;
-  --success-soft: #f0fdf4;
+  --success-soft: #ecfdf3;
+  --success-border: #abefc6;
   --warning: #d97706;
-  --warning-text: #b45309;
-  --warning-soft: #fffbeb;
+  --warning-text: #b54708;
+  --warning-soft: #fffaeb;
+  --warning-border: #fedf89;
   --danger: #dc2626;
-  --danger-soft: #fef2f2;
+  --danger-soft: #fef3f2;
+  --danger-border: #fecdca;
   --info-soft: #eff6ff;
-  --chart-1: #17365d;
-  --chart-2: #2563eb;
+  --info-border: #bfdbfe;
+  /* Validated series pair for charts (blue / teal): see components/analytics/charts.tsx. */
+  --chart-1: #2563eb;
+  --chart-2: #0d9488;
   --chart-3: #15803d;
   --chart-4: #d97706;
   --chart-5: #dc2626;
@@ -98,15 +126,26 @@
   html {
     @apply font-sans;
     -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
   }
   body {
     @apply bg-background text-foreground;
+    font-size: 0.875rem;
     line-height: 1.55;
   }
-  /* Devanagari needs extra vertical room for matras and conjuncts. */
+  /* Devanagari needs extra vertical room for matras and conjuncts — never clip them. */
   :lang(hi) body,
   :lang(mr) body {
     line-height: 1.7;
+  }
+  :lang(hi) :is(h1, h2, h3, h4),
+  :lang(mr) :is(h1, h2, h3, h4) {
+    line-height: 1.4;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -122,6 +161,7 @@
     [data-slot="select-trigger"],
     [data-slot="input"],
     [data-slot="tabs-trigger"],
+    [data-touch="target"],
     select {
       min-height: 44px;
     }
@@ -131,7 +171,33 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
+  }
+  html {
+    scroll-behavior: smooth;
+    /* Leaves room under the sticky header when jumping to #sections. */
+    scroll-padding-top: 7.5rem;
+  }
+}
+
+@layer components {
+  /* Shared form select (native, so it works without JavaScript and on every phone). */
+  .select-native {
+    @apply border-input h-10 w-full appearance-none rounded-lg border bg-white bg-no-repeat pr-9 pl-3 text-sm shadow-xs transition-colors;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23667085'%3E%3Cpath d='M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z'/%3E%3C/svg%3E");
+    background-position: right 0.625rem center;
+    background-size: 1rem;
+  }
+  .select-native:hover {
+    @apply border-[#98a2b3];
+  }
+  .select-native:focus-visible {
+    @apply border-ring outline-ring outline-2 outline-offset-0;
+  }
+  .card {
+    @apply bg-card rounded-xl border shadow-(--shadow-card);
   }
 }

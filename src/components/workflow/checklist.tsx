@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Loader2, MessageSquarePlus, Save } from "lucide-react";
+import { Loader2, MessageSquarePlus, Save, UserCheck } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -69,10 +69,10 @@ function CheckRow({
   }
 
   return (
-    <li className="py-3" data-testid={`check-${check.checkType}`} data-result={check.result}>
+    <li className="py-4 first:pt-2" data-testid={`check-${check.checkType}`} data-result={check.result}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium" id={`${name}-label`}>
+          <p className="text-foreground text-sm font-medium" id={`${name}-label`}>
             {t(`check.${check.checkType}`)}
           </p>
           <p className="text-muted-foreground text-xs">{t(`checkHint.${check.checkType}`)}</p>
@@ -81,7 +81,7 @@ function CheckRow({
       </div>
 
       {editable && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-labelledby={`${name}-label`}>
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5" role="group" aria-labelledby={`${name}-label`}>
           {OPTIONS.filter((o) => o !== "NOT_APPLICABLE" || allowNA).map((o) => (
             <button
               key={o}
@@ -90,9 +90,12 @@ function CheckRow({
               aria-pressed={target === o}
               onClick={() => choose(o)}
               data-testid={`set-${check.checkType}-${o}`}
+              data-touch="target"
               className={cn(
-                "min-h-9 rounded-md border px-2.5 text-xs font-medium transition-colors disabled:opacity-60",
-                target === o ? "border-navy bg-navy text-white" : "hover:bg-muted bg-white",
+                "min-h-9 rounded-lg border px-3 text-[13px] font-medium transition-colors duration-150 disabled:opacity-60",
+                target === o
+                  ? "border-navy bg-navy text-white shadow-xs"
+                  : "bg-white text-[#344054] hover:border-[#98a2b3] hover:bg-[#f9fafb]",
               )}
             >
               {t(`checkResult.${o}`)}
@@ -103,7 +106,7 @@ function CheckRow({
             <button
               type="button"
               onClick={() => setNoteOpen(true)}
-              className="text-brand ml-1 inline-flex min-h-9 items-center gap-1 px-1 text-xs hover:underline"
+              className="text-brand ml-1 inline-flex min-h-9 items-center gap-1 px-1 text-[13px] font-medium hover:underline"
             >
               <MessageSquarePlus className="size-3.5" aria-hidden /> {t("common.remarks")}
             </button>
@@ -112,7 +115,7 @@ function CheckRow({
       )}
 
       {editable && editing && (
-        <div className="mt-2 space-y-2">
+        <div className="mt-3 space-y-2 rounded-lg border bg-[#f9fafb] p-3">
           <Textarea
             rows={2}
             autoFocus
@@ -151,9 +154,18 @@ function CheckRow({
         </div>
       )}
 
-      {!editing && check.remarks && <p className="text-foreground/90 mt-1 text-sm whitespace-pre-line">{check.remarks}</p>}
+      {!editing && check.remarks && (
+        <p className="text-foreground mt-2 rounded-lg border-l-2 border-[#d0d5dd] bg-[#f9fafb] px-3 py-1.5 text-sm whitespace-pre-line">
+          {check.remarks}
+        </p>
+      )}
       {check.verifiedBy && check.verifiedAt && (
-        <p className="text-muted-foreground mt-1 text-xs">
+        <p className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          {/* Officer-recorded results are tagged so they are never confused with AI findings. */}
+          <span className="border-success-border bg-success-soft text-success inline-flex items-center gap-1 rounded-full border px-1.5 leading-5 font-medium">
+            <UserCheck className="size-3" aria-hidden />
+            {t("checklist.officerVerified")}
+          </span>
           {t("checklist.lastBy", {
             result: t(`checkResult.${check.result}`),
             name: check.verifiedBy.name,
@@ -184,7 +196,7 @@ export function Checklist({
   }).length;
   return (
     <div>
-      <div className="mb-2 flex items-center gap-3">
+      <div className="mb-1 flex items-center gap-3">
         <div
           className="bg-muted h-2 flex-1 overflow-hidden rounded-full"
           role="progressbar"
@@ -195,11 +207,13 @@ export function Checklist({
         >
           <div className="bg-success h-full rounded-full transition-all" style={{ width: `${(passing / defs.length) * 100}%` }} />
         </div>
-        <span className="text-muted-foreground text-xs tabular-nums" data-testid="checklist-progress">
+        <span className="text-foreground text-xs font-medium tabular-nums" data-testid="checklist-progress">
           {t("checklist.progress", { passing, total: defs.length })}
         </span>
       </div>
-      {!editable && <p className="bg-muted text-muted-foreground mb-2 rounded-md px-3 py-2 text-xs">{t("checklist.readOnly")}</p>}
+      {!editable && (
+        <p className="text-muted-foreground mt-2 mb-1 rounded-lg border bg-[#f9fafb] px-3 py-2 text-xs">{t("checklist.readOnly")}</p>
+      )}
       <ul className="divide-y">
         {defs.map((d) => {
           const check = checks.find((c) => c.checkType === d.type) ?? {

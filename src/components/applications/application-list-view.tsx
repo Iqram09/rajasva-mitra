@@ -6,7 +6,7 @@ import { Link } from "@/i18n/navigation";
 import { hasPermission } from "@/lib/auth/permissions";
 import type { SessionUser } from "@/lib/auth/session";
 import { ListQuerySchema, type ListQuery } from "@/lib/validation/schemas";
-import { listApplications, listOfficers } from "@/services/applications";
+import { listApplications, listOfficers, PAGE_SIZE } from "@/services/applications";
 import { ApplicationFilters } from "./filters";
 import { ApplicationsTable, Pagination } from "./applications-table";
 
@@ -55,6 +55,11 @@ export async function ApplicationListView({
       <PageHeader
         title={mode === "tasks" ? t("list.tasksTitle") : t("list.title")}
         subtitle={mode === "tasks" ? t("list.tasksSubtitle") : t("list.subtitle")}
+        meta={
+          <span className="text-foreground inline-flex items-center rounded-full border bg-white px-2.5 text-xs leading-6 font-medium tabular-nums">
+            {t("list.count", { count: result.total })}
+          </span>
+        }
         actions={
           hasPermission(user.role, "application:create") && (
             <Button asChild size="lg">
@@ -67,9 +72,11 @@ export async function ApplicationListView({
         }
       />
       <ApplicationFilters basePath={basePath} query={query} officers={officers} showAssignee={mode === "all"} />
-      <div className="bg-card mt-4 overflow-hidden rounded-lg border">
+      <div className="card mt-4 overflow-hidden">
         <ApplicationsTable rows={result.items} emptyText={mode === "tasks" ? t("list.emptyTasks") : t("list.empty")} />
-        {result.total > 0 && <Pagination page={result.page} pageCount={result.pageCount} total={result.total} makeHref={makeHref} />}
+        {result.total > 0 && (
+          <Pagination page={result.page} pageCount={result.pageCount} total={result.total} pageSize={PAGE_SIZE} makeHref={makeHref} />
+        )}
       </div>
     </>
   );

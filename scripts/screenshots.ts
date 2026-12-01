@@ -8,11 +8,12 @@ import { chromium, devices, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 
 const BASE = process.env.SCREENSHOT_URL ?? "http://localhost:3200";
-const OUT = "docs/screenshots";
+const OUT = process.env.SCREENSHOT_DIR ?? "docs/screenshots";
 
 async function login(page: Page, role: string, locale = "en") {
   await page.context().clearCookies();
   await page.goto(`${BASE}/${locale}/login`);
+  await page.waitForLoadState("networkidle");
   await page.getByTestId(`demo-${role}`).click();
   await page.getByTestId("login-submit").click();
   await page.waitForURL(`**/${locale}/dashboard`);
@@ -26,6 +27,10 @@ async function open(page: Page, name: string, locale = "en") {
 
 async function shot(page: Page, file: string, fullPage = false) {
   await page.waitForLoadState("networkidle");
+  // Streaming pages show skeletons first; wait until the real content has replaced them.
+  await page.waitForFunction(() => !document.querySelector('main [data-slot="skeleton"], main [aria-busy="true"]'), null, {
+    timeout: 20_000,
+  });
   await page.screenshot({ path: `${OUT}/${file}`, fullPage });
   console.log(`saved ${file}`);
 }

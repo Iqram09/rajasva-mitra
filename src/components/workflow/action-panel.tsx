@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { CheckCircle2, Loader2, Lock, Play, RotateCcw, Send, Sparkles, XCircle } from "lucide-react";
+import { CheckCircle2, Info, Loader2, Lock, Play, RotateCcw, Send, ShieldCheck, Sparkles, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -32,13 +32,13 @@ const ICONS: Record<WorkflowCommand, typeof Send> = {
   REJECT: XCircle,
 };
 
-const VARIANT: Record<WorkflowCommand, "default" | "outline" | "destructive"> = {
+const VARIANT: Record<WorkflowCommand, "default" | "outline" | "destructive-outline"> = {
   START_VERIFICATION: "default",
   FORWARD: "default",
   RETURN: "outline",
   RESUBMIT: "default",
   APPROVE: "default",
-  REJECT: "destructive",
+  REJECT: "destructive-outline",
 };
 
 /** Maps a command to the AI "draft remarks" purpose. */
@@ -128,14 +128,19 @@ export function ActionPanel({
   }
 
   if (commands.length === 0) {
-    return <p className="text-muted-foreground text-sm">{t("actions.noneAvailable")}</p>;
+    return (
+      <p className="text-muted-foreground flex items-start gap-2 rounded-lg border bg-[#f9fafb] px-3 py-2.5 text-sm">
+        <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+        {t("actions.noneAvailable")}
+      </p>
+    );
   }
 
   const reasonTooShort = !!open?.requiresReason && reason.trim().length < MIN_REASON_LENGTH;
   const needsConfirm = !!open?.requiresConfirmation && !confirmed;
 
   return (
-    <div className="space-y-2" data-testid="action-panel">
+    <div className="space-y-2.5" data-testid="action-panel">
       {commands.map((c) => {
         const Icon = ICONS[c.command];
         return (
@@ -143,7 +148,7 @@ export function ActionPanel({
             <Button
               variant={VARIANT[c.command]}
               size="lg"
-              className="h-11 w-full justify-start"
+              className="h-11 w-full justify-start text-[15px]"
               disabled={c.blockedBy !== null || pending}
               onClick={() => openDialog(c)}
               data-testid={`cmd-${c.command}`}
@@ -152,7 +157,8 @@ export function ActionPanel({
               {label(c)}
             </Button>
             {c.blockedBy && (
-              <p className="text-muted-foreground mt-1 text-xs">
+              <p className="text-muted-foreground mt-1.5 flex items-start gap-1.5 text-xs">
+                <Info className="mt-px size-3.5 shrink-0" aria-hidden />
                 {c.blockedBy === "NOT_ASSIGNED" ? t("actions.notAssigned") : t("actions.checklistIncomplete")}
               </p>
             )}
@@ -176,7 +182,7 @@ export function ActionPanel({
               </DialogHeader>
 
               {open.command === "RESUBMIT" && (
-                <fieldset className="space-y-3 rounded-md border p-3">
+                <fieldset className="space-y-3 rounded-lg border bg-[#f9fafb] p-4">
                   <legend className="px-1 text-sm font-medium">{t("actions.corrections")}</legend>
                   {(
                     [
@@ -233,7 +239,7 @@ export function ActionPanel({
               </div>
 
               {open.requiresConfirmation && (
-                <div className="border-navy/20 bg-navy/5 space-y-2 rounded-md border p-3 text-sm">
+                <div className="border-info-border bg-info-soft space-y-2 rounded-lg border p-4 text-sm">
                   <p>{t("actions.confirmApproveText")}</p>
                   <label className="flex min-h-11 items-start gap-2.5">
                     <Checkbox
@@ -247,7 +253,10 @@ export function ActionPanel({
                 </div>
               )}
 
-              <p className="text-muted-foreground text-xs">{t("app.aiDisclaimer")}</p>
+              <p className="text-muted-foreground flex items-start gap-1.5 text-xs">
+                <ShieldCheck className="mt-px size-3.5 shrink-0" aria-hidden />
+                {t("app.aiDisclaimer")}
+              </p>
 
               <DialogFooter className="gap-2">
                 <Button type="button" variant="ghost" size="lg" onClick={() => setOpen(null)}>

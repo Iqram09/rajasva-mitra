@@ -10,7 +10,7 @@ import { assessIncome } from "@/lib/income";
 import { rupeesToPaise } from "@/lib/income";
 import type { CreateApplicationInput, ListQuery } from "@/lib/validation/schemas";
 import type { Prisma } from "@/generated/prisma/client";
-import { ApplicationStatus, Role, Stage, WorkflowAction } from "@/generated/prisma/enums";
+import { ApplicationStatus, CheckResult, Role, Stage, WorkflowAction } from "@/generated/prisma/enums";
 import { accessWhere, assertCanView } from "./access";
 import { recordEvent } from "./audit";
 import { ensureStageChecks, pickOfficer } from "./workflow";
@@ -116,49 +116,72 @@ export async function getDashboard(actor: Actor, now: Date = new Date()) {
   const active = { status: { in: [...ACTIVE_STATUSES] } };
   const urgentWindow = deadlineWindow("URGENT", now);
 
-  const [total, pending, urgent, overdue, approved, rejected, returned, myActive, upcoming, awaitingCorrection, recent, completed] =
-    await Promise.all([
-      db.application.count({ where: scope }),
-      db.application.count({ where: { AND: [scope, active] } }),
-      db.application.count({ where: { AND: [scope, active, { deadlineAt: urgentWindow }] } }),
-      db.application.count({ where: { AND: [scope, active, { deadlineAt: { lt: now } }] } }),
-      db.application.count({ where: { AND: [scope, { status: ApplicationStatus.APPROVED }] } }),
-      db.application.count({ where: { AND: [scope, { status: ApplicationStatus.REJECTED }] } }),
-      db.application.count({ where: { AND: [scope, { status: ApplicationStatus.RETURNED }] } }),
-      db.application.findMany({ where: { assignedOfficerId: actor.id, ...active }, select: listSelect, take: 200 }),
-      db.application.findMany({
-        where: { AND: [scope, active, { deadlineAt: { gte: now, lt: new Date(now.getTime() + 7 * 86_400_000) } }] },
-        select: listSelect,
-        orderBy: { deadlineAt: "asc" },
-        take: 6,
-      }),
-      db.application.findMany({
-        where: { AND: [scope, { status: ApplicationStatus.RETURNED }] },
-        select: { ...listSelect, returnedFromStatus: true, updatedAt: true },
-        orderBy: { updatedAt: "desc" },
-        take: 6,
-      }),
-      db.workflowEvent.findMany({
-        where: { application: scope, action: { notIn: [WorkflowAction.CHECK_RECORDED] } },
-        orderBy: { createdAt: "desc" },
-        take: 10,
-        select: {
-          id: true,
-          action: true,
-          createdAt: true,
-          fromStatus: true,
-          toStatus: true,
-          metadata: true,
-          actor: { select: { name: true } },
-          actorRole: true,
-          application: { select: { id: true, referenceNumber: true, applicantName: true } },
-        },
-      }),
-      db.application.findMany({
-        where: { AND: [scope, { completedAt: { not: null, gte: new Date(now.getTime() - 30 * 86_400_000) } }] },
-        select: { submittedAt: true, completedAt: true },
-      }),
-    ]);
+  const openFinding = { result: { in: [CheckResult.NEEDS_CLARIFICATION, CheckResult.MISSING] } };
+  const [
+    total,
+    pending,
+    urgent,
+    overdue,
+    approved,
+    rejected,
+    returned,
+    myActive,
+    upcoming,
+    awaitingCorrection,
+    recent,
+    completed,
+    byStatus,
+    withFindings,
+  ] = await Promise.all([
+    db.application.count({ where: scope }),
+    db.application.count({ where: { AND: [scope, active] } }),
+    db.application.count({ where: { AND: [scope, active, { deadlineAt: urgentWindow }] } }),
+    db.application.count({ where: { AND: [scope, active, { deadlineAt: { lt: now } }] } }),
+    db.application.count({ where: { AND: [scope, { status: ApplicationStatus.APPROVED }] } }),
+    db.application.count({ where: { AND: [scope, { status: ApplicationStatus.REJECTED }] } }),
+    db.application.count({ where: { AND: [scope, { status: ApplicationStatus.RETURNED }] } }),
+    db.application.findMany({ where: { assignedOfficerId: actor.id, ...active }, select: listSelect, take: 200 }),
+    db.application.findMany({
+      where: { AND: [scope, active, { deadlineAt: { gte: now, lt: new Date(now.getTime() + 7 * 86_400_000) } }] },
+      select: listSelect,
+      orderBy: { deadlineAt: "asc" },
+      take: 6,
+    }),
+    db.application.findMany({
+      where: { AND: [scope, { status: ApplicationStatus.RETURNED }] },
+      select: { ...listSelect, returnedFromStatus: true, updatedAt: true },
+      orderBy: { updatedAt: "desc" },
+      take: 6,
+    }),
+    db.workflowEvent.findMany({
+      where: { application: scope, action: { notIn: [WorkflowAction.CHECK_RECORDED] } },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+      select: {
+        id: true,
+        action: true,
+        createdAt: true,
+        fromStatus: true,
+        toStatus: true,
+        metadata: true,
+        actor: { select: { name: true } },
+        actorRole: true,
+        application: { select: { id: true, referenceNumber: true, applicantName: true } },
+      },
+    }),
+    db.application.findMany({
+      where: { AND: [scope, { completedAt: { not: null, gte: new Date(now.getTime() - 30 * 86_400_000) } }] },
+      select: { submittedAt: true, completedAt: true },
+    }),
+    // Read-only additions for the redesigned dashboard: stage pipeline and open verification findings.
+    db.application.groupBy({ by: ["status"], where: scope, _count: { _all: true } }),
+    db.application.findMany({
+      where: { AND: [scope, active, { checks: { some: openFinding } }] },
+      select: { ...listSelect, _count: { select: { checks: { where: openFinding } } } },
+      orderBy: { deadlineAt: "asc" },
+      take: 5,
+    }),
+  ]);
 
   const queue = myActive.map((r) => ({ ...r, priority: computePriority(r, now) })).sort(comparePriority);
   const attention = queue.filter((r) => r.priority.level === "OVERDUE" || r.priority.level === "URGENT");
@@ -176,6 +199,8 @@ export async function getDashboard(actor: Actor, now: Date = new Date()) {
     awaitingCorrection,
     recent,
     last30: { completed: completed.length, avgDays },
+    byStatus: Object.fromEntries(byStatus.map((g) => [g.status, g._count._all])) as Partial<Record<ApplicationStatus, number>>,
+    findings: withFindings.map(({ _count, ...r }) => ({ ...r, openChecks: _count.checks, priority: computePriority(r, now) })),
   };
 }
 

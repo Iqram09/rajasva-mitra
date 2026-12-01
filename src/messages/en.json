@@ -7,10 +7,11 @@
     "service": "Income Certificate",
     "prototypeBanner": "Demonstration prototype — not an official government system. All citizen data is fictional.",
     "aiDisclaimer": "AI-generated findings are for assistance only. The final decision must be made by the authorized officer.",
-    "skipToContent": "Skip to main content"
+    "skipToContent": "Skip to main content",
+    "demoLabel": "Demo"
   },
   "nav": {
-    "dashboard": "Dashboard",
+    "dashboard": "Overview",
     "applications": "All applications",
     "tasks": "My tasks",
     "history": "Application history",
@@ -21,7 +22,15 @@
     "openMenu": "Open navigation menu",
     "mainNavigation": "Main navigation",
     "profile": "Profile menu",
-    "language": "Language"
+    "language": "Language",
+    "groups": {
+      "workspace": "Workspace",
+      "management": "Management",
+      "preferences": "Preferences"
+    },
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar",
+    "breadcrumb": "You are here"
   },
   "languages": {
     "hi": "हिन्दी",
@@ -238,10 +247,33 @@
     "demoTitle": "Demo accounts",
     "demoHint": "All demo accounts use the password shown below. Select a role to fill the form.",
     "demoPassword": "Password: {password}",
-    "useAccount": "Use this account"
+    "useAccount": "Use this account",
+    "heroTitle": "Income certificate processing, made clear.",
+    "benefits": {
+      "workflow": {
+        "title": "One clear workflow",
+        "text": "Clerk, Awwal Karkun and Nayab Tahsildar work on the same case with the 15-day deadline in view."
+      },
+      "evidence": {
+        "title": "Evidence-first review",
+        "text": "AI highlights mismatches in documents; officers verify and decide."
+      },
+      "audit": {
+        "title": "Every action on record",
+        "text": "An append-only audit trail for each application."
+      }
+    },
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "roleHint": {
+      "CLERK": "Registers applications and verifies documents",
+      "REVIEWER": "Reviews income evidence",
+      "APPROVING_OFFICER": "Takes the final decision",
+      "ADMIN": "Manages users; takes no decisions"
+    }
   },
   "dashboard": {
-    "title": "Dashboard",
+    "title": "Overview",
     "greeting": "Namaskar, {name}",
     "subtitle": "Here is what needs your attention today.",
     "stats": {
@@ -270,7 +302,36 @@
     "completedLast30": "{count, plural, one {# decision} other {# decisions}} in the last 30 days",
     "avgDays": "Average time to decision: {days} days",
     "noCompleted": "No decisions in the last 30 days.",
-    "openTasks": "Open my tasks"
+    "openTasks": "Open my tasks",
+    "summary": "{queue, plural, =0 {Your queue is clear.} one {You have # application in your queue.} other {You have # applications in your queue.}}",
+    "summaryAttention": "{count, plural, =0 {Nothing is overdue or urgent.} one {# needs attention first.} other {# need attention first.}}",
+    "kpiHint": {
+      "pending": "In progress across all stages",
+      "urgent": "3 days or less to the service deadline",
+      "overdue": "Past the 15-day service deadline",
+      "approved": "Certificates issued (demo)"
+    },
+    "pipeline": {
+      "title": "Workflow pipeline",
+      "subtitle": "Applications currently at each stage",
+      "open": "Open applications at: {stage}",
+      "count": "{count, plural, one {# application} other {# applications}}"
+    },
+    "review": "Review",
+    "attentionGroups": {
+      "priority": "Overdue and urgent",
+      "upcoming": "Deadlines in the next 7 days",
+      "corrections": "Waiting for applicant corrections",
+      "findings": "Open verification findings"
+    },
+    "findingsReason": "{count, plural, one {# check needs clarification or is missing} other {# checks need clarification or are missing}}",
+    "allClear": "All clear",
+    "outcomes": "Application outcomes",
+    "outcomesNote": "All applications visible to you",
+    "inProgress": "In progress",
+    "decisions30": "Decisions in the last 30 days",
+    "avgDecision": "Average time to decision",
+    "activityAll": "View full history"
   },
   "list": {
     "title": "All applications",
@@ -309,7 +370,13 @@
     "empty": "No applications match these filters.",
     "emptyTasks": "No applications are assigned to you right now.",
     "resubmitted": "Resubmitted {count}×",
-    "error": "Applications could not be loaded."
+    "error": "Applications could not be loaded.",
+    "count": "{count, plural, =0 {No applications} one {# application} other {# applications}}",
+    "moreFilters": "More filters",
+    "activeFilters": "Active filters",
+    "removeFilter": "Remove filter: {label}",
+    "showing": "Showing {from}–{to} of {total}",
+    "stepOf": "Stage {step} of {total}"
   },
   "detail": {
     "applicant": "Applicant information",
@@ -337,7 +404,7 @@
       "documents": "Documents",
       "verification": "Verification",
       "ai": "AI assistant",
-      "history": "History"
+      "history": "Activity history"
     },
     "decisionTitle": "Final decision",
     "decisionBy": "Decided by {name} on {date}",
@@ -347,7 +414,10 @@
     "reassign": "Reassign",
     "reassignTitle": "Reassign application",
     "reassignHelp": "Choose another {role}. The workflow stage does not change.",
-    "conflict": "This application was changed by someone else. The page has been refreshed — please review and try again."
+    "conflict": "This application was changed by someone else. The page has been refreshed — please review and try again.",
+    "breadcrumb": "Application details",
+    "takeAction": "Take action",
+    "sections": "Sections"
   },
   "documents": {
     "title": "Document workspace",
@@ -370,7 +440,8 @@
     "previewTitle": "Preview: {title}",
     "noPreview": "Preview is not available for this file. Use Download.",
     "openNewTab": "Open in new tab",
-    "watermark": "Demo documents are fictional and watermarked."
+    "watermark": "Demo documents are fictional and watermarked.",
+    "verifyTitle": "Officer verification"
   },
   "checklist": {
     "title": "Verification checklist — {stage}",
@@ -380,7 +451,8 @@
     "remarksPlaceholder": "Add a note (required for 'Needs clarification' or 'Missing')",
     "lastBy": "{result} by {name}, {date}",
     "otherStages": "Earlier stages",
-    "notStarted": "Not started"
+    "notStarted": "Not started",
+    "officerVerified": "Officer-verified"
   },
   "income": {
     "title": "Income ledger",
@@ -417,7 +489,7 @@
     "removeConfirm": "Remove this entry? It stays in the audit history."
   },
   "ai": {
-    "title": "AI assistant",
+    "title": "AI evidence review",
     "subtitle": "Stage-specific help. Suggestions only — you decide.",
     "modeLive": "Live AI · {model}",
     "modeDemo": "Demo mode · rule-based simulation (not AI)",
@@ -451,9 +523,9 @@
     "noFindings": "No findings.",
     "extracted": "Extracted from documents",
     "severity": {
-      "LOW": "Low",
-      "MEDIUM": "Medium",
-      "HIGH": "High"
+      "LOW": "Information",
+      "MEDIUM": "Needs verification",
+      "HIGH": "Important discrepancy"
     },
     "findingType": {
       "NAME_MISMATCH": "Name mismatch",
@@ -511,7 +583,10 @@
     "draftNotes": "Your key points (optional)",
     "draftResult": "Draft (copy or use in the action panel)",
     "copy": "Copy",
-    "copied": "Copied"
+    "copied": "Copied",
+    "generatedTag": "AI-generated",
+    "showDetails": "Evidence and suggested check",
+    "editDraftHint": "Edit before use. Nothing is submitted automatically."
   },
   "history": {
     "title": "Application history",
@@ -524,7 +599,8 @@
     "application": "Application",
     "actor": "Officer",
     "when": "When",
-    "event": "Event"
+    "event": "Event",
+    "eventsCount": "{count, plural, one {# event} other {# events}}"
   },
   "event": {
     "CREATED": "Application received and registered",
@@ -596,7 +672,15 @@
       "unauthorized": "Zero"
     },
     "count": "Count",
-    "days": "Days"
+    "days": "Days",
+    "asOf": "Live from the demonstration database · {date}",
+    "groups": {
+      "volume": "Volume",
+      "time": "Processing time",
+      "quality": "Service quality"
+    },
+    "proposed": "Proposed",
+    "actual": "Actual demo data"
   },
   "settings": {
     "title": "Settings",
