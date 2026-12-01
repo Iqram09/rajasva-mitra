@@ -1,8 +1,15 @@
 import "server-only";
 import { ApiError, GoogleGenAI, type Part } from "@google/genai";
 import type { z } from "zod";
-import { CaseSummarySchema, DocumentAnalysisSchema, DraftRemarksSchema, IncomeReviewSchema, toResponseSchema } from "./schemas";
-import { dataBlock, systemInstruction } from "./prompts";
+import {
+  CaseSummarySchema,
+  clampToLimits,
+  DocumentAnalysisSchema,
+  DraftRemarksSchema,
+  IncomeReviewSchema,
+  toResponseSchema,
+} from "./schemas";
+import { dataBlock, outputLanguageReminder, systemInstruction } from "./prompts";
 import {
   AIProviderError,
   type AIEngine,
@@ -30,8 +37,12 @@ export class GeminiEngine implements AIEngine {
     apiKey: string,
     readonly model: string,
     private readonly timeoutMs: number,
+    /** Demo deployments: tell the model the sample-document watermark is expected. */
+    private readonly demoDocuments = false,
   ) {
-    this.client = new GoogleGenAI({ apiKey });
+    // Structured JSON output (responseJsonSchema) is not enabled on the SDK's default `v1`
+    // API for every model; `v1beta` supports it across the Gemini 2.5+ families.
+    this.client = new GoogleGenAI({ apiKey, apiVersion: "v1beta" });
   }
 
   /** One structured call with a hard timeout, a bounded retry and schema validation. */
@@ -44,9 +55,11 @@ export class GeminiEngine implements AIEngine {
       try {
         const response = await this.client.models.generateContent({
           model: this.model,
-          contents: [{ role: "user", parts }],
+          // The language rule is repeated last: with Devanagari place names in the data,
+          // models otherwise drift between Hindi and Marathi.
+          contents: [{ role: "user", parts: [...parts, { text: outputLanguageReminder(locale) }] }],
           config: {
-            systemInstruction: systemInstruction(locale),
+            systemInstruction: systemInstruction(locale, { demoDocuments: this.demoDocuments }),
             responseMimeType: "application/json",
             responseJsonSchema: toResponseSchema(schema),
             temperature: 0.1,
@@ -62,7 +75,7 @@ export class GeminiEngine implements AIEngine {
         } catch {
           throw new AIProviderError("INVALID_RESPONSE", "Response was not JSON");
         }
-        const parsed = schema.safeParse(json);
+        const parsed = schema.safeParse(clampToLimits(json, schema));
         if (!parsed.success) throw new AIProviderError("INVALID_RESPONSE", "Response failed schema validation");
         return parsed.data;
       } catch (e) {
@@ -80,6 +93,11 @@ export class GeminiEngine implements AIEngine {
       }
     }
     if (lastError instanceof ApiError && lastError.status === 429) throw new AIProviderError("RATE_LIMITED");
+    // Other 4xx: the request itself was refused (bad key, unknown model, schema not
+    // servable). Retrying cannot help; it needs an operator, not "try again later".
+    if (lastError instanceof ApiError && lastError.status >= 400 && lastError.status < 500) {
+      throw new AIProviderError("CONFIG", lastError.message.slice(0, 200));
+    }
     if (Date.now() >= deadline) throw new AIProviderError("TIMEOUT");
     throw new AIProviderError("UNAVAILABLE", lastError instanceof Error ? lastError.message.slice(0, 200) : undefined);
   }

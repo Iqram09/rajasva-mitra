@@ -14,7 +14,7 @@ const EnvSchema = z
     APP_URL: z.string().url().optional(),
     AI_MODE: z.enum(["live", "demo", "disabled"]).default("demo"),
     GEMINI_API_KEY: z.string().optional(),
-    GEMINI_MODEL: z.string().min(1).default("gemini-3.8-flash"),
+    GEMINI_MODEL: z.string().min(1).default("gemini-2.5-flash"),
     AI_TIMEOUT_MS: z.coerce.number().int().min(2000).max(120000).default(45000),
     AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(120).default(10),
     STORAGE_DRIVER: z.enum(["local", "supabase"]).default("local"),

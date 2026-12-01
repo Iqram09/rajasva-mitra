@@ -156,7 +156,7 @@ flowchart TD
 
 **Modes** (`AI_MODE`):
 
-- `live` — Google Gemini via the official `@google/genai` SDK, structured JSON output (`responseJsonSchema`) validated with Zod; model configurable (`GEMINI_MODEL`, default `gemini-3.8-flash`).
+- `live` — Google Gemini via the official `@google/genai` SDK, structured JSON output (`responseJsonSchema`) validated with Zod; model configurable (`GEMINI_MODEL`, default `gemini-2.5-flash`).
 - `demo` — the default when no key is configured. A **deterministic, rule-based simulation** that reads the text layer of the (fictional) PDFs. Every result is labelled "Demo mode · rule-based simulation (not AI)" and stored with provider `demo`. It is never presented as live AI.
 - `disabled` — no assistance; the workflow works fully.
 
@@ -301,7 +301,7 @@ Generate a secret with `openssl rand -base64 48` (or `node -e "console.log(requi
 | `APP_URL`                                   | no                             | Public base URL.                                                                |
 | `AI_MODE`                                   | no                             | `demo` (default), `live` or `disabled`.                                         |
 | `GEMINI_API_KEY`                            | when `AI_MODE=live`            | Server-side only; never exposed to the browser.                                 |
-| `GEMINI_MODEL`                              | no                             | Default `gemini-3.8-flash`.                                                     |
+| `GEMINI_MODEL`                              | no                             | Default `gemini-2.5-flash`.                                                     |
 | `AI_TIMEOUT_MS`                             | no                             | Default 45000.                                                                  |
 | `AI_RATE_LIMIT_PER_MINUTE`                  | no                             | Per officer, default 10.                                                        |
 | `STORAGE_DRIVER`                            | no                             | `local` (default) or `supabase`.                                                |
@@ -376,11 +376,11 @@ npm run test:e2e           # Playwright: builds, starts the app, reseeds E2E_DAT
 
 | Suite                  | Scope                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit (66 tests)        | state machine transitions and guards, role permissions, checklists, 15-day IST deadline, priority rules and DB-window consistency, income calculation (duplicates, periods, tolerance, the ₹36,000 example), Zod validation, upload validation, AI schema validation, demo extraction and injection detection, translation key/placeholder parity, Indian currency formatting, accessible badges                                                                                                                                                                                                                      |
+| Unit (68 tests)        | state machine transitions and guards, role permissions, checklists, 15-day IST deadline, priority rules and DB-window consistency, income calculation (duplicates, periods, tolerance, the ₹36,000 example), Zod validation, upload validation, AI schema validation and response clamping, demo extraction and injection detection, translation key/placeholder parity, Indian currency formatting, accessible badges                                                                                                                                                                                                                      |
 | Integration (36 tests) | intake and reference numbers, full approval path with audit events, checklist gating, rejection, approval confirmation, return → resubmission with corrections and deadline restart, unauthorised approvals (reviewer/clerk/admin), assignment checks, record scoping, reassignment, stale-version conflicts, simultaneous conflicting actions, append-only audit and decisions, login success/failure/rate limit/disabled, uploads (type, size, versions, roles), AI analysis, caching, provider outage, disabled AI, stage/role restrictions, income review, draft remarks, AI rate limit, income ledger, analytics |
 | End-to-end (13 tests)  | the 12 required scenarios (clerk verification, AI request, forwarding, secondary review, approval, history, return, resubmission, blocked approval, Hindi/English/Marathi switching, mobile, AI unavailable) plus the unauthenticated redirect                                                                                                                                                                                                                                                                                                                                                                        |
 
-All three suites were run locally on 1 December 2026 and passed (66 unit, 36
+All three suites were run locally on 1 December 2026 and passed (68 unit, 36
 integration, 13 end-to-end on desktop Chrome and a Pixel 7 profile). CI runs the
 same commands on every push (`.github/workflows/ci.yml`).
 
@@ -426,7 +426,8 @@ always use `STORAGE_DRIVER=supabase` there.
 
 - No citizen portal, government integrations, payments, OTP or digital signatures.
 - Demo mode reads only the text layer of PDFs; images are not read without live AI.
-- The live Gemini engine (`src/lib/ai/gemini.ts`) is implemented but has **not yet been run against the real API** (no key was available during development). Automated tests exercise the demo engine, response-schema validation and simulated provider outages, not live Gemini calls.
+- The live Gemini engine was checked **manually** on 1 December 2026 with `gemini-2.5-flash` on the Gemini API free tier. All four tasks returned valid structured results on seeded applications, including the prompt-injection scenario (reported as a HIGH finding, not obeyed) and the unreadable scan. `gemini-3.8-flash` returned HTTP 503 ("high demand") throughout that session, so it has not been verified. Automated tests and CI use the demo engine only; they never call Gemini.
+- The free tier allows only a few requests per minute per model. Under load, officers will see the "assistant could not complete this request" message and continue manually, as designed.
 - Hindi/Marathi translations were written for this prototype and should be reviewed by native-speaking revenue staff.
 - Tehsil/taluka jurisdiction, Talathi reports and certificate validity rules are not modelled (see `docs/research.md`).
 - No email/SMS notifications; no offline mode.

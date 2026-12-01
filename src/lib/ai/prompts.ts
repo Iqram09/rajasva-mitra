@@ -1,4 +1,5 @@
 import type { AppLocale } from "@/i18n/routing";
+import { DEMO_WATERMARK } from "@/lib/pdf/demo-certificate";
 
 const LANGUAGE: Record<AppLocale, string> = {
   hi: "Hindi (Devanagari script)",
@@ -13,7 +14,7 @@ const LANGUAGE: Record<AppLocale, string> = {
  *    and reported as a finding (prompt-injection defence).
  *  - No authenticity/fraud verdicts, no eligibility or legal determinations.
  */
-export function systemInstruction(locale: AppLocale): string {
+export function systemInstruction(locale: AppLocale, opts: { demoDocuments?: boolean } = {}): string {
   return [
     "You assist officers of a Tehsil (revenue) office in Maharashtra, India, who process Income Certificate applications.",
     "You are an assistant only. Authorised human officers make every decision.",
@@ -25,8 +26,27 @@ export function systemInstruction(locale: AppLocale): string {
     "5. Do not perform or change any income arithmetic supplied as computed facts; explain them only.",
     "6. Keep explanations short, concrete and useful for a busy officer. Cite the document reference (e.g. D2) and page when possible.",
     `7. Write all free-text fields in ${LANGUAGE[locale]}. Keep personal names, numbers, document titles and quoted evidence exactly as they appear.`,
-    "8. Respond only with JSON that matches the provided schema.",
+    "8. Write rupee amounts with Indian digit grouping (e.g. ₹2,40,000).",
+    "9. Respond only with JSON that matches the provided schema.",
+    // Demo deployments only: every sample document is watermarked. Without this note the
+    // watermark is reported once per document, drowning out real findings.
+    ...(opts.demoDocuments
+      ? [
+          `Context: this is a demonstration system. Sample documents carry the watermark "${DEMO_WATERMARK}". It is expected; do not report it as a finding.`,
+        ]
+      : []),
   ].join("\n");
+}
+
+/** Final line of every request, restating the output language (see systemInstruction rule 7). */
+export function outputLanguageReminder(locale: AppLocale): string {
+  // Hindi and Marathi share the Devanagari script, so name the one to avoid explicitly.
+  const avoid: Record<AppLocale, string> = {
+    hi: " (हिन्दी). Do not write Marathi, even though names and places in the data are Marathi",
+    mr: " (मराठी). Do not write Hindi",
+    en: "",
+  };
+  return `OUTPUT LANGUAGE: write every free-text field in ${LANGUAGE[locale]} only${avoid[locale]}. Field names and enum values stay as defined in the schema.`;
 }
 
 export function dataBlock(label: string, value: unknown): string {

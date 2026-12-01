@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CreateApplicationSchema, IncomeEntrySchema, LoginSchema, TransitionSchema, financialYear } from "@/lib/validation/schemas";
 import { sanitiseFileName, sniffMime, validateUpload, MAX_UPLOAD_BYTES } from "@/lib/validation/files";
-import { CaseSummarySchema, DocumentAnalysisSchema, DraftRemarksSchema, toResponseSchema } from "@/lib/ai/schemas";
+import { CaseSummarySchema, clampToLimits, DocumentAnalysisSchema, DraftRemarksSchema, toResponseSchema } from "@/lib/ai/schemas";
 import { addressConsistent, extractFields, hasAnyField, looksLikeInjection, namesMatch } from "@/lib/ai/demo-extract";
 
 const validApp = {
@@ -137,6 +137,28 @@ describe("AI response validation", () => {
     expect(s).not.toContain("$schema");
     expect(s).not.toContain("additionalProperties");
     expect(s).toContain("findings");
+  });
+
+  it("sends structure but no size bounds to the provider (they make large schemas unservable)", () => {
+    const s = JSON.stringify(toResponseSchema(DocumentAnalysisSchema));
+    for (const keyword of ["maxLength", "minLength", "maxItems", "minimum", "maximum"]) expect(s).not.toContain(`"${keyword}"`);
+    expect(s).toContain('"required"');
+    expect(s).toContain("NAME_MISMATCH");
+    // Field names that happen to equal a keyword elsewhere are never dropped.
+    expect(s).toContain('"incomeAmountRupees"');
+  });
+
+  it("clamps over-long model output to the schema limits, then still validates strictly", () => {
+    const finding = { type: "OTHER", severity: "LOW", explanation: "x".repeat(2000), suggestedVerification: "Check manually", page: null };
+    const raw = { overview: "Overview", documents: [], findings: Array.from({ length: 40 }, () => finding) };
+    const parsed = DocumentAnalysisSchema.parse(clampToLimits(raw, DocumentAnalysisSchema));
+    expect(parsed.findings).toHaveLength(25);
+    expect(parsed.findings[0].explanation).toHaveLength(700);
+    expect(parsed.findings[0].explanation.endsWith("…")).toBe(true);
+    expect(parsed.findings[0]).not.toHaveProperty("page");
+    // Clamping never repairs wrong types or unknown enum values.
+    const bad = { ...raw, findings: [{ ...finding, type: "APPROVE" }] };
+    expect(DocumentAnalysisSchema.safeParse(clampToLimits(bad, DocumentAnalysisSchema)).success).toBe(false);
   });
 });
 

@@ -90,20 +90,89 @@ export const DraftRemarksSchema = z.object({
 });
 export type DraftRemarks = z.infer<typeof DraftRemarksSchema>;
 
-/** JSON Schema for the model's structured-output mode (subset Gemini accepts). */
+/**
+ * Keywords removed from the schema sent to the model. Gemini compiles the response
+ * schema into a decoding constraint; length, count and range bounds multiply its
+ * states until large schemas (document analysis) are refused with
+ * "too many states for serving". The bounds are still enforced server-side: see
+ * `clampToLimits` and the Zod validation that follows it.
+ */
+const SERVING_EXCLUDED = new Set([
+  "$schema",
+  "additionalProperties",
+  "minLength",
+  "maxLength",
+  "minItems",
+  "maxItems",
+  "minimum",
+  "maximum",
+  "exclusiveMinimum",
+  "exclusiveMaximum",
+  "pattern",
+  "format",
+]);
+
+type JsonSchemaNode = {
+  type?: string;
+  properties?: Record<string, JsonSchemaNode>;
+  items?: JsonSchemaNode;
+  maxItems?: number;
+  maxLength?: number;
+};
+
+const fullSchemas = new WeakMap<z.ZodType, JsonSchemaNode>();
+function fullSchema(schema: z.ZodType): JsonSchemaNode {
+  let json = fullSchemas.get(schema);
+  if (!json) {
+    json = z.toJSONSchema(schema, { io: "output" }) as JsonSchemaNode;
+    fullSchemas.set(schema, json);
+  }
+  return json;
+}
+
+/** JSON Schema for the model's structured-output mode: structure, types and enums only. */
 export function toResponseSchema(schema: z.ZodType): unknown {
-  const json = z.toJSONSchema(schema, { io: "output" }) as Record<string, unknown>;
   const strip = (node: unknown): unknown => {
     if (Array.isArray(node)) return node.map(strip);
     if (node && typeof node === "object") {
       const out: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(node)) {
-        if (k === "$schema" || k === "additionalProperties") continue;
-        out[k] = strip(v);
+        if (SERVING_EXCLUDED.has(k)) continue;
+        // Inside `properties`, keys are field names, not keywords: keep them all.
+        out[k] = k === "properties" ? Object.fromEntries(Object.entries(v as object).map(([p, s]) => [p, strip(s)])) : strip(v);
       }
       return out;
     }
     return node;
   };
-  return strip(json);
+  return strip(fullSchema(schema));
+}
+
+/**
+ * Brings a model response within the schema's size limits before validation:
+ * arrays are cut to `maxItems`, strings shortened to `maxLength` (ending in "…"),
+ * and `null` object fields are dropped (treated as absent). Types, enums and
+ * required fields are not touched — Zod still rejects anything malformed.
+ */
+export function clampToLimits(value: unknown, schema: z.ZodType): unknown {
+  const walk = (v: unknown, node: JsonSchemaNode | undefined): unknown => {
+    if (!node) return v;
+    if (Array.isArray(v)) {
+      const kept = typeof node.maxItems === "number" ? v.slice(0, node.maxItems) : v;
+      return kept.map((item) => walk(item, node.items));
+    }
+    if (typeof v === "string") {
+      return typeof node.maxLength === "number" && v.length > node.maxLength ? `${v.slice(0, node.maxLength - 1)}…` : v;
+    }
+    if (v && typeof v === "object" && node.properties) {
+      const out: Record<string, unknown> = {};
+      for (const [k, child] of Object.entries(v)) {
+        if (child === null) continue;
+        out[k] = walk(child, node.properties[k]);
+      }
+      return out;
+    }
+    return v;
+  };
+  return walk(value, fullSchema(schema));
 }
