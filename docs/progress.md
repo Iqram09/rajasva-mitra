@@ -1,0 +1,34 @@
+# Progress log
+
+Last updated: 1 December 2026.
+
+## Completed
+
+| Phase                   | Work                                                                                                                                                                                                                                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 — Research & planning | Read the official Aaple Sarkar checklist PDF and service page; recorded verified facts, assumptions and gaps in `docs/research.md`; chose stack versions (Next 16.4, Prisma 7.10 stable, next-intl 4, Zod 4, `@google/genai` 3)                                                     |
+| 1 — Foundation          | Next.js App Router + strict TS, Tailwind 4 + shadcn/ui, Prisma schema & migrations (append-only triggers, money checks), Docker Postgres, DB sessions, permissions, next-intl (hi/en/mr), app shell                                                                                 |
+| 2 — Core workflow       | State machine, checklists, deadlines, transparent priority, intake, list/search/filter/paginate, detail workspace, documents (upload/versions/preview/private storage), income ledger, returns & resubmission, audit timeline & history page, admin users & reassignment, analytics |
+| 3 — AI                  | Provider abstraction, Gemini engine (structured output + Zod), deterministic demo engine, 4 stage tasks, caching, rate limit, timeouts/retries, failure handling, officer feedback, prompt-injection defences                                                                       |
+| 4 — Quality             | 66 unit, 36 integration, 13 end-to-end tests passing locally; ESLint, Prettier, `tsc` clean; manual browser checks in Hindi/English/Marathi and mobile                                                                                                                              |
+| 5 — Delivery            | README, architecture & research docs, screenshots, CI workflow, `.env.example`, seed & local reset scripts                                                                                                                                                                          |
+
+## Decisions
+
+- Custom database sessions rather than Auth.js (v5 still beta).
+- Prisma 7.10 (stable) rather than the 8.0 RC tagged `latest`.
+- Cache Components disabled — all pages are per-user dynamic data.
+- Priority levels map to exact deadline windows so UI and DB filters agree (escalation rule dropped for transparency).
+- Marathi numbers use en-IN grouping (ICU's `mr-IN` groups as 240,000).
+- Default Gemini model `gemini-3.8-flash` (listed as stable on the Gemini API models page at the time of writing); configurable.
+- Language preference: saved in the `NEXT_LOCALE` cookie and on the user profile; browser `Accept-Language` is ignored so Hindi stays the default.
+
+## Remaining / blocked
+
+| Item                                        | Status                                                               |
+| ------------------------------------------- | -------------------------------------------------------------------- |
+| Deployment to Vercel + Supabase             | Needs the owner's Vercel and Supabase accounts and credentials       |
+| Live Gemini verification                    | Needs a `GEMINI_API_KEY`; engine implemented, not yet exercised live |
+| Publishing the GitHub repository            | Awaiting the owner's authorisation                                   |
+| Licence                                     | Awaiting the owner's choice (none added)                             |
+| Native-speaker review of Hindi/Marathi copy | Recommended before any pilot                                         |
