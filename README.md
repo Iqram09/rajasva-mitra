@@ -6,6 +6,9 @@ A multilingual, AI-assisted workflow application for processing **Income Certifi
 (आय प्रमाणपत्र / उत्पन्नाचा दाखला)** applications in a Maharashtra Tehsil office
 (Mumbai Suburban). Hindi is the default interface language, with English and Marathi.
 
+**Live demo:** <https://rajasva-mitra.vercel.app> — sign in with any demo account
+listed on the login page (see [Demo login credentials](#21-demo-login-credentials)).
+
 > **Prototype disclaimer.** This is an independent demonstration prototype inspired by
 > Maharashtra's published service workflow. It is **not** an official government
 > application, is not endorsed by any government body, is not connected to any
@@ -388,8 +391,17 @@ same commands on every push (`.github/workflows/ci.yml`).
 ## 23. Deployment
 
 Target: **Vercel** (app) + **Supabase** (PostgreSQL and a private Storage bucket).
-No deployment has been made from this repository yet; a live URL will be added here
-once one exists.
+The live demo runs at <https://rajasva-mitra.vercel.app> (Vercel functions in
+`bom1` Mumbai, next to a Supabase database in `ap-south-1`). Pushes to `main` deploy
+automatically through Vercel's GitHub integration.
+
+Checked on the live deployment on 1 December 2026: the root URL redirects to the Hindi
+login, and the login page renders in Hindi, English and Marathi without console
+errors. Protected pages redirect to login without a valid session. Documents and
+certificates return `401` without a session, including with a forged session cookie.
+The security headers are present. Supabase's REST API refuses the publishable key
+(`401`), and the document bucket is private. Signed-in flows were verified by the
+automated end-to-end suite against a local production build.
 
 1. **Supabase**: create a project. From _Connect_, copy the transaction-pooler
    connection string (port 6543) for `DATABASE_URL` and the session/direct string

@@ -25,11 +25,15 @@ Last updated: 1 December 2026.
 - The response schema sent to Gemini carries structure, types and enums only; length/count limits made the document-analysis schema unservable ("too many states"). Limits are enforced server-side by clamping, then strict Zod validation.
 - Language preference: saved in the `NEXT_LOCALE` cookie and on the user profile; browser `Accept-Language` is ignored so Hindi stays the default.
 
+## Deployment
+
+- Repository: <https://github.com/Iqram09/rajasva-mitra> (CI green on `main`).
+- Live demo: <https://rajasva-mitra.vercel.app> — Vercel (`bom1`) + Supabase PostgreSQL and private Storage (`ap-south-1`), seeded with the 32 demo applications.
+- Supabase Data API locked down by migration `20261201120000_lock_down_data_api` (RLS on all tables, `anon`/`authenticated` revoked); verified with the publishable key.
+
 ## Remaining / blocked
 
-| Item                                        | Status                                                         |
-| ------------------------------------------- | -------------------------------------------------------------- |
-| Deployment to Vercel + Supabase             | Needs the owner's Vercel and Supabase accounts and credentials |
-| Publishing the GitHub repository            | Awaiting the owner's authorisation                             |
-| Licence                                     | Awaiting the owner's choice (none added)                       |
-| Native-speaker review of Hindi/Marathi copy | Recommended before any pilot                                   |
+| Item                                        | Status                                   |
+| ------------------------------------------- | ---------------------------------------- |
+| Licence                                     | Awaiting the owner's choice (none added) |
+| Native-speaker review of Hindi/Marathi copy | Recommended before any pilot             |
