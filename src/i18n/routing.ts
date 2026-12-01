@@ -1,6 +1,7 @@
 import { defineRouting } from "next-intl/routing";
 
-export const locales = ["hi", "en", "mr"] as const;
+/** Display order everywhere (language switcher, settings): Hindi, Marathi, English. */
+export const locales = ["hi", "mr", "en"] as const;
 export type AppLocale = (typeof locales)[number];
 
 export const routing = defineRouting({
